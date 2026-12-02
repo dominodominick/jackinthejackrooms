@@ -1615,7 +1615,7 @@
         };
         rawJackImg.src = "https://i.postimg.cc/yYGLfpLz/jackrooms.png";
 
-        const GAME_VERSION = 'V24';
+        const GAME_VERSION = 'V25';
         { const vt = document.getElementById('versionTag'); if (vt) vt.textContent = GAME_VERSION; }
         let globalTime = 0;
         let carpetPattern, noisePattern;
@@ -10473,7 +10473,7 @@
             }
             function hurtPlayer(halves = 2, deb = null) {
                 if (S.iframes > 0 || devGodMode || S.mode !== 'FIGHT') return;
-                S.hp -= halves; S.iframes = halves < 2 ? 0.55 : CFG.iframes;
+                S.hp -= halves; S.iframes = halves < 2 ? 1.0 : CFG.iframes;
                 debuff(deb);
                 sfx('hurt'); hearts();
                 const h = document.getElementById('tHurt'); h.style.transition = 'none'; h.style.opacity = '1'; void h.offsetWidth; h.style.transition = 'opacity 0.6s'; h.style.opacity = '0';
@@ -11000,30 +11000,30 @@
                 const spike = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.07, 1.6, 6), mosMat(0xe9d5ff, 0.95));
                 spike.position.set(x, 12, z); spike.visible = false;
                 S.scene.add(mark); S.scene.add(spike);
-                const delay = 0.45;
+                const delay = 1.0;      // a full second of warning
                 return addHazard({ t: 0, objs: [mark, spike], update(dt) {
                     mark.scale.setScalar(1 - Math.min(1, this.t / delay) * 0.6);
                     if (this.t > delay - 0.35) { spike.visible = true; spike.position.y = Math.max(0.8, 12 - (this.t - (delay - 0.35)) * 34); }
                     if (this.t >= delay && !this.hit) {
                         this.hit = true;
                         burst(new THREE.Vector3(x, 0.2, z), '216,180,254', 5, 3);
-                        if (Math.hypot(S.pos.x - x, S.pos.z - z) < 0.75) hurtPlayer(1, 'slow');
+                        if (Math.hypot(S.pos.x - x, S.pos.z - z) < 0.6) hurtPlayer(1, 'slow');
                     }
                     return this.t > delay + 0.25;
                 } });
             }
             function pulseRing(gapAng) {
-                const gap = 0.5;   // about 29 degrees of safety
-                const geo = new THREE.RingGeometry(0.93, 1.0, 96, 1, gapAng + gap / 2, Math.PI * 2 - gap);
+                const gap = 1.4;   // about 80 degrees of safety
+                const geo = new THREE.RingGeometry(0.96, 1.0, 96, 1, gapAng + gap / 2, Math.PI * 2 - gap);
                 const m = new THREE.Mesh(geo, mosMat(0xf472b6, 0.75));
                 m.rotation.x = -Math.PI / 2; m.position.set(S.mos.x, 0.12, S.mos.z);
                 S.scene.add(m);
                 const cx = S.mos.x, cz = S.mos.z;
                 return addHazard({ t: 0, r: 0.5, objs: [m], update(dt) {
-                    this.r += dt * (S.phase === 2 ? 10.5 : 9);
+                    this.r += dt * (S.phase === 2 ? 6.5 : 5.5);
                     m.scale.setScalar(this.r);
                     m.material.opacity = 0.8 * Math.max(0, 1 - this.r / 30);
-                    const d = Math.hypot(S.pos.x - cx, S.pos.z - cz), band = 0.035 * this.r + 0.45;
+                    const d = Math.hypot(S.pos.x - cx, S.pos.z - cz), band = 0.02 * this.r + 0.3;
                     if (!this.hit && Math.abs(d - this.r) < band) {
                         // three.js ring angles are measured from +x toward -z once laid flat
                         let a = Math.atan2(-(S.pos.z - cz), S.pos.x - cx) - gapAng;
@@ -11045,7 +11045,7 @@
                     mesh.position.copy(mid); mesh.scale.set(1, len, 1);
                     mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
                 };
-                const trackT = S.phase === 2 ? 1.1 : 1.4, lockT = 0.22;
+                const trackT = S.phase === 2 ? 1.1 : 1.3, lockT = 0.65;      // a clear beat to step aside once it locks
                 return addHazard({ t: 0, objs: [track, blast], update(dt) {
                     const a = from();
                     if (this.t < trackT) {
@@ -11054,7 +11054,7 @@
                         place(track, a, end);
                         track.material.opacity = 0.4 + 0.5 * Math.abs(Math.sin(this.t * 20));
                     } else if (this.t < trackT + lockT) {
-                        track.material.color.set(0xffffff); track.material.opacity = 1;
+                        track.material.color.set(0xffffff); track.material.opacity = 0.6 + 0.4 * Math.abs(Math.sin(this.t * 30)); track.scale.x = track.scale.z = 2.5;
                         if (!this.locked) { this.locked = true; sfx('parry'); }
                     } else if (!this.fired) {
                         this.fired = true; track.visible = false;
@@ -11065,7 +11065,7 @@
                         const p = new THREE.Vector3(S.pos.x, 1.0, S.pos.z), ab = end.clone().sub(a);
                         const k = Math.max(0, Math.min(1, p.clone().sub(a).dot(ab) / ab.lengthSq()));
                         const closest = a.clone().add(ab.multiplyScalar(k));
-                        if (closest.distanceTo(p) < 1.05) hurtPlayer(1, 'weak');
+                        if (closest.distanceTo(p) < 0.8) hurtPlayer(1, 'weak');
                     } else {
                         blast.material.opacity = Math.max(0, blast.material.opacity - dt * 4);
                         blast.scale.x = blast.scale.z = 1 + (this.t - trackT - lockT) * 2;
@@ -11078,16 +11078,15 @@
             const MOS_ATT = {
                 downpour() {
                     let t = 0, acc = 0;
-                    const dur = S.phase === 2 ? 3.6 : 3.0, rate = S.phase === 2 ? 0.055 : 0.075;
+                    const dur = S.phase === 2 ? 3.4 : 3.0, rate = S.phase === 2 ? 0.16 : 0.22;
                     return { update(dt) {
                         t += dt; acc += dt;
                         while (acc > rate && t < dur) {
                             acc -= rate;
                             // most needles land right on or around you, the rest anywhere in the crater
-                            const lead = 0.35, r = Math.random() < 0.45 ? 0 : 0.6 + Math.random() * 2.2, a = Math.random() * Math.PI * 2;
+                            const r = Math.random() < 0.2 ? 0 : 1.5 + Math.random() * 3.5, a = Math.random() * Math.PI * 2;
                             let x = S.pos.x + Math.cos(a) * r, z = S.pos.z + Math.sin(a) * r;
-                            if (Math.random() < 0.3 && S.pvel) { x = S.pos.x + S.pvel.x * lead; z = S.pos.z + S.pvel.z * lead; }      // where you're heading
-                            if (Math.random() < 0.25) { x = mix(ARENA.x0 + 1, ARENA.x1 - 1, Math.random()); z = mix(ARENA.z0 + 1, ARENA.z1 - 2, Math.random()); }
+                            if (Math.random() < 0.4) { x = mix(ARENA.x0 + 1, ARENA.x1 - 1, Math.random()); z = mix(ARENA.z0 + 1, ARENA.z1 - 2, Math.random()); }
                             needle(x, z);
                         }
                         return t > dur + 0.6;
@@ -11095,20 +11094,20 @@
                 },
                 pulse() {
                     let t = 0, n = 0;
-                    const waves = S.phase === 2 ? 6 : 4;
+                    const waves = S.phase === 2 ? 4 : 3;
                     return { update(dt) {
                         t += dt;
-                        if (n < waves && t > n * 0.55) { n++; pulseRing(Math.random() * Math.PI * 2); sfx('slam'); }
-                        return t > waves * 0.55 + 2.6;
+                        if (n < waves && t > n * 1.2) { n++; pulseRing(Math.random() * Math.PI * 2); sfx('slam'); }
+                        return t > waves * 1.2 + 4.5;
                     } };
                 },
                 verdict() {
                     let t = 0, n = 0;
-                    const shots = S.phase === 2 ? 4 : 3;
+                    const shots = 3;
                     return { update(dt) {
                         t += dt;
-                        if (n < shots && t > n * 1.9) { n++; verdictBeam(); }
-                        return t > shots * 1.9 + 0.4;
+                        if (n < shots && t > n * 2.4) { n++; verdictBeam(); }
+                        return t > shots * 2.4 + 0.6;
                     } };
                 },
                 swarm() {
@@ -11117,12 +11116,12 @@
                         t += dt;
                         if (!done) {
                             done = true;
-                            const n = S.phase === 2 ? 30 : 24;
+                            const n = S.phase === 2 ? 16 : 12;
                             for (let i = 0; i < n; i++) {
                                 const a = i / n * Math.PI * 2;
                                 const pos = new THREE.Vector3(S.mos.x + Math.cos(a) * 1.6, MOS.y + Math.sin(i * 1.7) * 0.6, S.mos.z + Math.sin(a) * 1.6);
                                 const vel = new THREE.Vector3(Math.cos(a), 0.1, Math.sin(a)).multiplyScalar(5);
-                                spawnOrb(pos, vel, { kind: i % 3 === 0 ? 'purple' : 'red', owner: 'jack', r: 0.2, maxLife: 7, seek: 2.4, halves: 1, debuff: 'silence', speed: 6.5 });
+                                spawnOrb(pos, vel, { kind: i % 3 === 0 ? 'purple' : 'red', owner: 'jack', r: 0.2, maxLife: 5, seek: 0.7, halves: 1, debuff: 'silence', speed: 4.2 });
                             }
                             sfx('orb');
                         }
@@ -11135,18 +11134,18 @@
                         t += dt;
                         if (!done) {
                             done = true;
-                            const n = 22, gapAt = Math.floor(Math.random() * n), cx = S.pos.x, cz = S.pos.z;
+                            const n = 18, gapAt = Math.floor(Math.random() * n), cx = S.pos.x, cz = S.pos.z;
                             for (let i = 0; i < n; i++) {
-                                if (i === gapAt) continue;
+                                if (((i - gapAt + n) % n) < 4) continue;          // a wide gap to run through
                                 const a = i / n * Math.PI * 2, R = 10;
                                 const pos = new THREE.Vector3(cx + Math.cos(a) * R, 1.1, cz + Math.sin(a) * R);
-                                const vel = new THREE.Vector3(-Math.cos(a), 0, -Math.sin(a)).multiplyScalar(R / (S.phase === 2 ? 1.2 : 1.5));
-                                spawnOrb(pos, vel, { kind: i % 4 === 0 ? 'purple' : 'red', owner: 'jack', r: 0.32, maxLife: 3.2, halves: 1, debuff: 'dark', ignoreWalls: true });
+                                const vel = new THREE.Vector3(-Math.cos(a), 0, -Math.sin(a)).multiplyScalar(R / (S.phase === 2 ? 2.3 : 2.8));
+                                spawnOrb(pos, vel, { kind: i % 4 === 0 ? 'purple' : 'red', owner: 'jack', r: 0.28, maxLife: 3.2, halves: 1, debuff: 'dark', ignoreWalls: true });
                             }
                             S.eclipse = 1.5;
                             sfx('roar');
                         }
-                        return t > 3.4;
+                        return t > 4.0;
                     } };
                 }
             };
@@ -11914,7 +11913,7 @@
                     "Between his attacks he rests. That is when you strike."
                 ],
                 mosertonin: [
-                    "You cannot dodge him. Each of his hits is only half a heart. Outlast him.",
+                    "Every attack has a way out. Watch the warnings, and his hits only cost half a heart.",
                     "He always speaks before he strikes. Use that moment.",
                     "Find the gap in his rings. There is always one.",
                     "His swarm can be parried, and the purple ones countered.",
