@@ -11,6 +11,7 @@ Every release is also saved in `versions/` as `jack_in_the_jackrooms_V<number>.h
 
 | Version | Changes |
 |---|---|
+| V24 | Mosertonin, a new boss after Jack: near-undodgeable attacks for half a heart each plus debuffs, with a line before and after every attack |
 | V23 | Third-person movement fixed in the trench fight; new war theme "No Man's Land" for the Jack fight |
 | V22 | Arrow keys in the 3D trench; full N.O. Blade time stop and counter there (glass shatter, frozen rain, rainbow afterimages, four-cut counter); version number on the start screen |
 | V21 | The Party Room after Jacknality, Mystic Jack's warning, and the 3D WWI trench fight against Jack (three.js) |

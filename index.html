@@ -66,6 +66,17 @@
         #trenchHud .t-click div { text-align: center; color: #f1f5f9; }
         #trenchHud .t-click b { display: block; font-size: 22px; letter-spacing: 0.08em; }
         #trenchHud .t-click span { font-size: 13px; color: #cbd5e1; }
+        #trenchHud .t-hearts .half { background: linear-gradient(90deg, #ef4444 50%, #3f3f46 50%); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 0 5px rgba(239,68,68,0.7)); }
+        #trenchHud .t-say { position: absolute; left: 50%; top: 92px; transform: translateX(-50%) translateY(-6px); max-width: 80vw; text-align: center; font: italic 700 22px 'Inter', sans-serif; color: #f5f3ff; text-shadow: 0 0 12px #7c3aed, 0 2px 4px #000; opacity: 0; transition: opacity 0.25s, transform 0.25s; }
+        #trenchHud .t-say.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+        #trenchHud .t-say .who { display: block; font: 800 11px 'Inter', sans-serif; letter-spacing: 0.3em; color: #c084fc; font-style: normal; margin-bottom: 2px; }
+        #trenchHud .t-debuffs { position: absolute; left: 22px; bottom: 62px; display: flex; flex-direction: column; gap: 5px; }
+        #trenchHud .t-deb { display: flex; align-items: center; gap: 7px; font: 800 12px 'Inter', sans-serif; letter-spacing: 0.08em; color: #fff; background: rgba(0,0,0,0.55); border-left: 3px solid var(--c); padding: 4px 10px 4px 7px; border-radius: 4px; }
+        #trenchHud .t-deb b { color: var(--c); font-weight: 700; margin-left: 4px; }
+        #trenchHud .t-dizzy { position: absolute; inset: 0; backdrop-filter: blur(2.5px) hue-rotate(40deg); -webkit-backdrop-filter: blur(2.5px); opacity: 0; transition: opacity 0.3s; }
+        #trenchHud .t-dark { position: absolute; inset: 0; background: radial-gradient(circle at 50% 55%, rgba(0,0,0,0) 12%, rgba(0,0,0,0.92) 42%); opacity: 0; transition: opacity 0.3s; }
+        .boss-bar.mos #bossFill { background: linear-gradient(90deg, #4c1d95, #a855f7 55%, #f5f3ff); box-shadow: 0 0 10px #a855f7; }
+        .boss-bar.mos .boss-name { color: #e9d5ff; text-shadow: 0 0 12px #7c3aed; }
         #trenchHud .t-fx { position: absolute; inset: 0; width: 100%; height: 100%; }
         #trenchHud .t-counter { position: absolute; left: 50%; top: 34%; transform: translate(-50%, -50%) scale(0.6); font: 900 64px 'Inter', sans-serif; letter-spacing: 0.08em; color: #ecfeff; text-shadow: 0 0 18px #22d3ee, 0 0 40px #0891b2, 3px 3px 0 #083344; opacity: 0; }
         #trenchHud .t-counter.pop { animation: tCounterPop 1.1s ease-out forwards; }
@@ -422,8 +433,8 @@
     </div>
 
     <div id="finalScreen" class="ui-layer hidden">
-        <h1 class="title" style="color: #e2e8f0; text-shadow: 0 0 24px rgba(148,163,184,0.7);">JACK HAS BEEN DEFEATED</h1>
-        <p class="subtitle">The rain stops. Somewhere far away, the party is still going.</p>
+        <h1 class="title" id="finalTitle" style="color: #e9d5ff; text-shadow: 0 0 24px rgba(168,85,247,0.7);">MOSERTONIN HAS BEEN DEFEATED</h1>
+        <p class="subtitle" id="finalSub">He was too late yet. The rain stops, and somewhere far away, the party is still going.</p>
         <button class="btn" onclick="document.getElementById('finalScreen').classList.add('hidden'); resetGame(true)">Play Again</button>
     </div>
 
@@ -1604,7 +1615,7 @@
         };
         rawJackImg.src = "https://i.postimg.cc/yYGLfpLz/jackrooms.png";
 
-        const GAME_VERSION = 'V23';
+        const GAME_VERSION = 'V24';
         { const vt = document.getElementById('versionTag'); if (vt) vt.textContent = GAME_VERSION; }
         let globalTime = 0;
         let carpetPattern, noisePattern;
@@ -1967,7 +1978,8 @@
                 { label: 'The Jackster', hint: 'After level 9', act: () => devStartJackster() },
                 { label: 'Jacknality', hint: 'Final boss', act: () => devStartBoss() },
                 { label: 'Party Room', hint: 'After Jacknality', act: () => devStartParty() },
-                { label: 'The Trench', hint: 'Jack himself (3D)', act: () => devStartTrench() }
+                { label: 'The Trench', hint: 'Jack himself (3D)', act: () => devStartTrench() },
+                { label: 'Mosertonin', hint: 'After Jack (3D)', act: () => devStartTrench('mos') }
             ] },
             { title: 'Finishers (watch)', items: [
                 { label: 'Speed Core', act: () => devFinisher('core') },
@@ -10144,9 +10156,9 @@
                 const skyTex = new THREE.CanvasTexture(makeSkyTexture()); skyTex.wrapS = skyTex.wrapT = THREE.RepeatWrapping;
                 S.skyMat = new THREE.ShaderMaterial({
                     side: THREE.BackSide, depthWrite: false, fog: false,
-                    uniforms: { clouds: { value: skyTex }, time: { value: 0 }, flash: { value: 0 }, glowDir: { value: 0 }, glow: { value: 0 } },
+                    uniforms: { clouds: { value: skyTex }, time: { value: 0 }, flash: { value: 0 }, glowDir: { value: 0 }, glow: { value: 0 }, tint: { value: 0 } },
                     vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-                    fragmentShader: `uniform sampler2D clouds; uniform float time, flash, glowDir, glow; varying vec3 vP;
+                    fragmentShader: `uniform sampler2D clouds; uniform float time, flash, glowDir, glow, tint; varying vec3 vP;
                         void main(){
                             float h = clamp(vP.y, 0.0, 1.0);
                             vec3 base = mix(vec3(0.16,0.18,0.20), vec3(0.035,0.04,0.05), pow(h, 0.6));
@@ -10156,7 +10168,8 @@
                             col += vec3(0.75,0.8,0.9) * flash * (0.35 + c);
                             float a = atan(vP.x, vP.z);
                             float g = exp(-pow((a - glowDir) * 2.5, 2.0)) * exp(-h * 9.0) * glow;
-                            col += vec3(1.0,0.45,0.15) * g;
+                            col += vec3(1.0,0.45,0.15) * g * (1.0 - tint);
+                            col = mix(col, col * vec3(1.15,0.7,1.6) + vec3(0.035,0.0,0.06) * (1.0 - h), tint);
                             gl_FragColor = vec4(col, 1.0);
                         }`
                 });
@@ -10279,7 +10292,11 @@
                     <div class="t-hearts" id="tHearts"></div>
                     <div class="t-ability" id="tAbility"></div>
                     <div class="t-hint" id="tHint">WASD / Arrows to move · Shift to run · Mouse to look${player.hasNOBlade ? ' · Space: Time Stop' : ''}</div>
+                    <div class="t-dizzy" id="tDizzy"></div>
+                    <div class="t-dark" id="tDark"></div>
                     <canvas class="t-fx" id="tFx"></canvas>
+                    <div class="t-say" id="tSay"></div>
+                    <div class="t-debuffs" id="tDebuffs"></div>
                     <div class="t-counter" id="tCounter">COUNTER!</div>
                     <div class="t-hurt" id="tHurt"></div>
                     <div class="t-click" id="tClick"><div><b>Click to look around</b><span>Esc releases the mouse</span></div></div>
@@ -10288,8 +10305,9 @@
                 return hud;
             }
             function hearts() {
+                // S.hp counts HALF hearts
                 let h = '';
-                for (let i = 0; i < CFG.maxHp; i++) h += `<span class="${i < S.hp ? 'on' : ''}">♥</span>`;
+                for (let i = 0; i < CFG.maxHp; i++) h += `<span class="${S.hp >= (i + 1) * 2 ? 'on' : S.hp === i * 2 + 1 ? 'half' : ''}">♥</span>`;
                 document.getElementById('tHearts').innerHTML = h;
             }
             function abilityText() {
@@ -10297,6 +10315,7 @@
                 if (player.hasStarCannon) t = `Click: Star Cannon ${S.starCd > 0 ? '' : '●'}`;
                 if (player.hasSpeedCore) t = `Q / Right-click: Parry ${S.parryCd > 0 ? Math.ceil(S.parryCd) + 's' : 'READY'}`;
                 if (player.hasNOBlade) t = `${S.mode === 'FIGHT' ? 'Click: Slash · ' : ''}Space: ${S.bladeCd > 0 ? 'Time Stop ' + Math.ceil(S.bladeCd) + 's' : 'Time Stop / Counter READY'}`;
+                if (S.deb && S.deb.silence > 0) t = '🔇 SILENCED · ' + t;
                 const el = document.getElementById('tAbility');
                 if (el.textContent !== t) el.textContent = t;
             }
@@ -10442,6 +10461,7 @@
                 S.rings.push({ m, life: 0, dur, maxR });
             }
             function damageJack(d, kind) {
+                if (S.stage === 'MOS') return damageMos(d, kind);
                 const J = S.jack;
                 if (J.hp <= 0 || S.mode !== 'FIGHT') return;
                 J.hp = Math.max(0, J.hp - d);
@@ -10451,9 +10471,10 @@
                 if (J.hp <= 0) startWin();
                 else if (J.hp <= CFG.jackHp / 2 && S.phase === 1) { S.phase = 2; sfx('roar'); jackShout(1); if (S.music) S.music.setPhase2(); }
             }
-            function hurtPlayer() {
+            function hurtPlayer(halves = 2, deb = null) {
                 if (S.iframes > 0 || devGodMode || S.mode !== 'FIGHT') return;
-                S.hp--; S.iframes = CFG.iframes;
+                S.hp -= halves; S.iframes = halves < 2 ? 0.55 : CFG.iframes;
+                debuff(deb);
                 sfx('hurt'); hearts();
                 const h = document.getElementById('tHurt'); h.style.transition = 'none'; h.style.opacity = '1'; void h.offsetWidth; h.style.transition = 'opacity 0.6s'; h.style.opacity = '0';
                 S.shake = 0.35;
@@ -10468,12 +10489,12 @@
             }
             function fireStar() {
                 if (S.starCd > 0) return;
-                S.starCd = CFG.starCd;
+                S.starCd = CFG.starCd * (S.deb.silence > 0 ? 2 : 1);
                 const tip = S.mode === 'WALK' ? S.camera.position.clone().add(aimDir().multiplyScalar(0.6)).add(new THREE.Vector3(0, -0.2, 0)) : weaponTip();
                 // aim through the crosshair; snap to Jack if he's near it
                 const dir = aimDir();
                 const target = S.camera.position.clone().add(dir.clone().multiplyScalar(40));
-                const J = S.jack, jp = new THREE.Vector3(J.x, 1.4, J.z);
+                const jp = bossHitPos();
                 // aim assist: if Jack is near the crosshair (or close to the line of fire), go for him
                 const toJ = jp.clone().sub(S.camera.position);
                 const along = toJ.dot(dir), lateral = toJ.clone().sub(dir.clone().multiplyScalar(along)).length();
@@ -10483,7 +10504,7 @@
                 sfx('star');
             }
             function tryParry() {
-                if (!player.hasSpeedCore || S.parryCd > 0 || S.mode !== 'FIGHT') return;
+                if (!player.hasSpeedCore || S.parryCd > 0 || S.mode !== 'FIGHT' || S.deb.silence > 0) return;
                 S.parryCd = CFG.parryCd; S.parryActive = CFG.parryWindow;
                 ring(S.pos, '248,113,113', 3, 0.3);
                 sfx('parry');
@@ -10495,7 +10516,7 @@
             // Space with a purple orb close by = COUNTER: a freeze, the glass breaks,
             // you streak through Jack in a rainbow blur and cut him several times.
             function useBlade() {
-                if (!player.hasNOBlade || S.bladeCd > 0 || S.counter || S.dead || S.mode === 'WIN' || S.mode === 'INTRO') return;
+                if (!player.hasNOBlade || S.bladeCd > 0 || S.counter || S.dead || S.mode === 'WIN' || S.mode === 'INTRO' || S.mode === 'MOS_INTRO' || S.deb.silence > 0) return;
                 let best = -1, bd = 1e9;
                 const pp = new THREE.Vector3(S.pos.x, 1.2, S.pos.z);
                 S.orbs.forEach((o, i) => { if (o.owner === 'jack' && o.kind === 'purple') { const d = o.pos.distanceTo(pp); if (d < CFG.counterReach && d < bd) { bd = d; best = i; } } });
@@ -10811,14 +10832,462 @@
                 if (document.exitPointerLock) document.exitPointerLock();
                 if (S.music) S.music.stop(0.1);
                 document.getElementById('bossBar').style.display = 'none';
-                deathScreen = { header: 'JACK GOT YOU', msg: 'The mud closes over you...', boss: true, cause: 'trench' };
+                clearHazards();
+                for (const k in S.deb) S.deb[k] = 0;
+                deathScreen = S.stage === 'MOS'
+                    ? { header: 'MOSERTONIN GOT YOU', msg: "You're too late yet.", boss: true, cause: 'trench', stage: 'MOS', tip: 'mosertonin' }
+                    : { header: 'JACK GOT YOU', msg: 'The mud closes over you...', boss: true, cause: 'trench', stage: 'JACK' };
                 trenchJumpscare();
+            }
+
+            // =============================================================
+            //  MOSERTONIN  -  the boss after Jack himself
+            // =============================================================
+            // He rises out of the crater once Jack is gone. His attacks are
+            // almost impossible to dodge, but each hit only costs HALF a heart -
+            // and inflicts a debuff. He announces every attack, and gloats when
+            // it's over.
+            const MOS = { hp: 650, hitR: 1.35, y: 2.3 };
+            const MOS_START = ["Let's get back to it yet.", "Hold still yet.", "Here it comes yet.", "Don't blink yet.",
+                               "This one's for you yet.", "Again, yet.", "Stay right there yet.", "Ready or not yet."];
+            const MOS_END = ["You're too late yet.", "Too slow yet.", "Not fast enough yet.", "Still standing yet?",
+                             "That one landed yet.", "Getting tired yet?", "You felt that one yet.", "Almost had it yet."];
+            const DEBUFFS = {
+                slow:    { name: 'SLOWED',   icon: '🐌', color: '#60a5fa', dur: 4.5 },
+                dizzy:   { name: 'DIZZY',    icon: '💫', color: '#f472b6', dur: 4.0 },
+                weak:    { name: 'WEAKENED', icon: '💔', color: '#fb923c', dur: 5.0 },
+                silence: { name: 'SILENCED', icon: '🔇', color: '#a78bfa', dur: 3.5 },
+                dark:    { name: 'BLINDED',  icon: '🌑', color: '#94a3b8', dur: 4.0 }
+            };
+
+            function bossHitPos() {
+                if (S.stage === 'MOS') return new THREE.Vector3(S.mos.x, MOS.y + S.mos.y, S.mos.z);
+                return new THREE.Vector3(S.jack.x, 1.4 + S.jack.y, S.jack.z);
+            }
+            function debuff(kind) {
+                if (!kind || !DEBUFFS[kind]) return;
+                S.deb[kind] = DEBUFFS[kind].dur;
+            }
+            function updateDebuffs(dt) {
+                let html = '';
+                for (const k in S.deb) {
+                    if (S.deb[k] <= 0) continue;
+                    S.deb[k] = Math.max(0, S.deb[k] - dt);
+                    const D = DEBUFFS[k];
+                    html += `<div class="t-deb" style="--c:${D.color}"><span>${D.icon}</span>${D.name}<b>${S.deb[k].toFixed(1)}s</b></div>`;
+                }
+                const el = document.getElementById('tDebuffs');
+                if (el && el.innerHTML !== html) el.innerHTML = html;
+                const dz = document.getElementById('tDizzy'), dk = document.getElementById('tDark');
+                if (dz) dz.style.opacity = S.deb.dizzy > 0 ? Math.min(1, S.deb.dizzy) : 0;
+                if (dk) dk.style.opacity = S.deb.dark > 0 ? Math.min(1, S.deb.dark * 1.5) : 0;
+            }
+
+            // ---------- dialogue ----------
+            function mosSay(line) {
+                const el = document.getElementById('tSay');
+                el.innerHTML = `<span class="who">MOSERTONIN</span>${line}`;
+                el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+                clearTimeout(S.sayTimer);
+                S.sayTimer = setTimeout(() => el.classList.remove('show'), 2400);
+                // his voice: speech synthesis, deep and slow, over a low hum
+                if ('speechSynthesis' in window) {
+                    try {
+                        window.speechSynthesis.cancel();
+                        const u = new SpeechSynthesisUtterance(line);
+                        u.pitch = 0.1; u.rate = 0.85; u.volume = 1;
+                        window.speechSynthesis.speak(u);
+                    } catch (e) {}
+                }
+                const ac = AudioSys.ctx;
+                if (ac) {
+                    const t = ac.currentTime;
+                    [55, 82.4, 110.5].forEach((f, i) => {
+                        const o = ac.createOscillator(); o.type = i ? 'sine' : 'triangle'; o.frequency.value = f;
+                        const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.06 / (i + 1), t + 0.15); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.4);
+                        o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 1.5);
+                    });
+                }
+            }
+            const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+
+            // ---------- his body ----------
+            function buildMos() {
+                const g = new THREE.Group();
+                // tattered cloak
+                const cloakGeo = new THREE.ConeGeometry(1.15, 3.4, 28, 10, true);
+                const cp = cloakGeo.attributes.position;
+                for (let i = 0; i < cp.count; i++) {
+                    const y = cp.getY(i), k = (1.7 - y) / 3.4;
+                    const a = Math.atan2(cp.getZ(i), cp.getX(i));
+                    const r = 1 + Math.sin(a * 7 + y * 3) * 0.06 * k + (y < -1.5 ? Math.sin(a * 13) * 0.12 : 0);
+                    cp.setX(i, cp.getX(i) * r); cp.setZ(i, cp.getZ(i) * r);
+                    if (y < -1.6) cp.setY(i, y - Math.abs(Math.sin(a * 9)) * 0.35);
+                }
+                cloakGeo.computeVertexNormals();
+                const cloak = new THREE.Mesh(cloakGeo, new THREE.MeshStandardMaterial({ color: 0x1a1024, roughness: 0.85, emissive: 0x2e1065, emissiveIntensity: 0.25, side: THREE.DoubleSide }));
+                cloak.position.y = -1.0; cloak.castShadow = true;
+                g.add(cloak);
+                // porcelain mask (always faces you)
+                const mc = document.createElement('canvas'); mc.width = 256; mc.height = 320;
+                {
+                    const x = mc.getContext('2d');
+                    const grad = x.createRadialGradient(128, 130, 20, 128, 160, 150);
+                    grad.addColorStop(0, '#f8f5f0'); grad.addColorStop(0.7, '#d9d3cb'); grad.addColorStop(1, '#a8a29e');
+                    x.fillStyle = grad; x.beginPath(); x.ellipse(128, 160, 104, 150, 0, 0, Math.PI * 2); x.fill();
+                    x.fillStyle = '#0a0612';
+                    x.beginPath(); x.ellipse(84, 128, 26, 34, -0.25, 0, Math.PI * 2); x.fill();
+                    x.beginPath(); x.ellipse(172, 128, 26, 34, 0.25, 0, Math.PI * 2); x.fill();
+                    x.fillStyle = '#c084fc'; x.shadowColor = '#a855f7'; x.shadowBlur = 18;
+                    x.beginPath(); x.arc(86, 134, 7, 0, Math.PI * 2); x.fill();
+                    x.beginPath(); x.arc(170, 134, 7, 0, Math.PI * 2); x.fill();
+                    x.shadowBlur = 0;
+                    x.strokeStyle = '#1c1525'; x.lineWidth = 4; x.lineCap = 'round';
+                    x.beginPath(); x.moveTo(70, 226); x.quadraticCurveTo(128, 262, 186, 222); x.stroke();     // thin smile
+                    x.lineWidth = 1.5; x.strokeStyle = 'rgba(40,30,50,0.6)';
+                    x.beginPath(); x.moveTo(150, 30); x.lineTo(140, 80); x.lineTo(156, 110); x.lineTo(146, 150); x.stroke();   // a crack
+                    x.fillStyle = 'rgba(168,85,247,0.35)';
+                    x.beginPath(); x.moveTo(84, 160); x.lineTo(78, 210); x.lineTo(90, 160); x.fill();            // violet tear
+                }
+                const maskTex = new THREE.CanvasTexture(mc); maskTex.colorSpace = THREE.SRGBColorSpace;
+                const mask = new THREE.Sprite(new THREE.SpriteMaterial({ map: maskTex, transparent: true }));
+                mask.scale.set(1.35, 1.7, 1); mask.position.y = 0.95;
+                g.add(mask);
+                // halo
+                const halo = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.035, 8, 64), new THREE.MeshStandardMaterial({ color: 0xc084fc, emissive: 0xa855f7, emissiveIntensity: 2.5 }));
+                halo.position.y = 1.05; g.add(halo);
+                // orbiting capsules
+                const caps = [];
+                const capGeo = new THREE.CapsuleGeometry(0.07, 0.22, 4, 8);
+                for (let i = 0; i < 8; i++) {
+                    const c = new THREE.Mesh(capGeo, new THREE.MeshStandardMaterial({ color: i % 2 ? 0xf5f3ff : 0xa78bfa, emissive: i % 2 ? 0x312e81 : 0x7c3aed, emissiveIntensity: 0.8, roughness: 0.3 }));
+                    g.add(c); caps.push(c);
+                }
+                const light = new THREE.PointLight(0xa855f7, 6, 14, 2); light.position.y = 0.8; g.add(light);
+                const glowC = document.createElement('canvas'); glowC.width = glowC.height = 128;
+                { const x = glowC.getContext('2d'); const gr = x.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(168,85,247,0.7)'); gr.addColorStop(1, 'rgba(168,85,247,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); }
+                const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(glowC), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
+                glow.scale.set(5, 5, 1); glow.position.y = 0.8; g.add(glow);
+                const shadow = new THREE.Mesh(new THREE.CircleGeometry(1.0, 24), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false }));
+                shadow.rotation.x = -Math.PI / 2;
+                g.visible = false; shadow.visible = false;
+                S.scene.add(g); S.scene.add(shadow);
+                return { g, mask, halo, caps, light, glow, shadow, cloak };
+            }
+
+            // ---------- hazards (needles, rings, beams) ----------
+            function addHazard(h) { S.hazards.push(h); return h; }
+            function clearHazards() {
+                for (const h of S.hazards) { if (h.objs) h.objs.forEach(o => { S.scene.remove(o); if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); }
+                S.hazards = [];
+            }
+            function updateHazards(dt) {
+                const list = S.hazards.slice();          // a hit can end the fight and clear the list mid-loop
+                for (const h of list) {
+                    if (!S.hazards.includes(h)) continue;
+                    h.t += dt;
+                    if (h.update(dt) && S.hazards.includes(h)) {
+                        if (h.objs) h.objs.forEach(o => { S.scene.remove(o); if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+                        S.hazards.splice(S.hazards.indexOf(h), 1);
+                    }
+                }
+            }
+            const mosMat = (hex, op = 0.8, add = true) => new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending });
+
+            function needle(x, z) {
+                const mark = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.6, 24), mosMat(0xc084fc, 0.7));
+                mark.rotation.x = -Math.PI / 2; mark.position.set(x, 0.07, z);
+                const spike = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.07, 1.6, 6), mosMat(0xe9d5ff, 0.95));
+                spike.position.set(x, 12, z); spike.visible = false;
+                S.scene.add(mark); S.scene.add(spike);
+                const delay = 0.45;
+                return addHazard({ t: 0, objs: [mark, spike], update(dt) {
+                    mark.scale.setScalar(1 - Math.min(1, this.t / delay) * 0.6);
+                    if (this.t > delay - 0.35) { spike.visible = true; spike.position.y = Math.max(0.8, 12 - (this.t - (delay - 0.35)) * 34); }
+                    if (this.t >= delay && !this.hit) {
+                        this.hit = true;
+                        burst(new THREE.Vector3(x, 0.2, z), '216,180,254', 5, 3);
+                        if (Math.hypot(S.pos.x - x, S.pos.z - z) < 0.75) hurtPlayer(1, 'slow');
+                    }
+                    return this.t > delay + 0.25;
+                } });
+            }
+            function pulseRing(gapAng) {
+                const gap = 0.5;   // about 29 degrees of safety
+                const geo = new THREE.RingGeometry(0.93, 1.0, 96, 1, gapAng + gap / 2, Math.PI * 2 - gap);
+                const m = new THREE.Mesh(geo, mosMat(0xf472b6, 0.75));
+                m.rotation.x = -Math.PI / 2; m.position.set(S.mos.x, 0.12, S.mos.z);
+                S.scene.add(m);
+                const cx = S.mos.x, cz = S.mos.z;
+                return addHazard({ t: 0, r: 0.5, objs: [m], update(dt) {
+                    this.r += dt * (S.phase === 2 ? 10.5 : 9);
+                    m.scale.setScalar(this.r);
+                    m.material.opacity = 0.8 * Math.max(0, 1 - this.r / 30);
+                    const d = Math.hypot(S.pos.x - cx, S.pos.z - cz), band = 0.035 * this.r + 0.45;
+                    if (!this.hit && Math.abs(d - this.r) < band) {
+                        // three.js ring angles are measured from +x toward -z once laid flat
+                        let a = Math.atan2(-(S.pos.z - cz), S.pos.x - cx) - gapAng;
+                        a = ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+                        const inGap = a < gap / 2 || a > Math.PI * 2 - gap / 2;
+                        if (!inGap) { this.hit = true; hurtPlayer(1, 'dizzy'); }
+                    }
+                    return this.r > 30;
+                } });
+            }
+            function verdictBeam() {
+                const track = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1, 6, 1, true), mosMat(0xef4444, 0.9));
+                const blast = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 1, 16, 1, true), mosMat(0xfef3c7, 0.0));
+                S.scene.add(track); S.scene.add(blast);
+                const from = () => new THREE.Vector3(S.mos.x, MOS.y + S.mos.y, S.mos.z);
+                let aim = new THREE.Vector3();
+                const place = (mesh, a, b) => {
+                    const mid = a.clone().add(b).multiplyScalar(0.5), len = a.distanceTo(b);
+                    mesh.position.copy(mid); mesh.scale.set(1, len, 1);
+                    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+                };
+                const trackT = S.phase === 2 ? 1.1 : 1.4, lockT = 0.22;
+                return addHazard({ t: 0, objs: [track, blast], update(dt) {
+                    const a = from();
+                    if (this.t < trackT) {
+                        aim = new THREE.Vector3(S.pos.x, 1.0, S.pos.z);
+                        const end = a.clone().add(aim.clone().sub(a).normalize().multiplyScalar(40));
+                        place(track, a, end);
+                        track.material.opacity = 0.4 + 0.5 * Math.abs(Math.sin(this.t * 20));
+                    } else if (this.t < trackT + lockT) {
+                        track.material.color.set(0xffffff); track.material.opacity = 1;
+                        if (!this.locked) { this.locked = true; sfx('parry'); }
+                    } else if (!this.fired) {
+                        this.fired = true; track.visible = false;
+                        const end = a.clone().add(aim.clone().sub(a).normalize().multiplyScalar(40));
+                        place(blast, a, end); blast.material.opacity = 1;
+                        sfx('slam'); S.shake = Math.max(S.shake, 0.25);
+                        // distance from the player to the beam line
+                        const p = new THREE.Vector3(S.pos.x, 1.0, S.pos.z), ab = end.clone().sub(a);
+                        const k = Math.max(0, Math.min(1, p.clone().sub(a).dot(ab) / ab.lengthSq()));
+                        const closest = a.clone().add(ab.multiplyScalar(k));
+                        if (closest.distanceTo(p) < 1.05) hurtPlayer(1, 'weak');
+                    } else {
+                        blast.material.opacity = Math.max(0, blast.material.opacity - dt * 4);
+                        blast.scale.x = blast.scale.z = 1 + (this.t - trackT - lockT) * 2;
+                    }
+                    return this.t > trackT + lockT + 0.35;
+                } });
+            }
+
+            // ---------- attacks ----------
+            const MOS_ATT = {
+                downpour() {
+                    let t = 0, acc = 0;
+                    const dur = S.phase === 2 ? 3.6 : 3.0, rate = S.phase === 2 ? 0.055 : 0.075;
+                    return { update(dt) {
+                        t += dt; acc += dt;
+                        while (acc > rate && t < dur) {
+                            acc -= rate;
+                            // most needles land right on or around you, the rest anywhere in the crater
+                            const lead = 0.35, r = Math.random() < 0.45 ? 0 : 0.6 + Math.random() * 2.2, a = Math.random() * Math.PI * 2;
+                            let x = S.pos.x + Math.cos(a) * r, z = S.pos.z + Math.sin(a) * r;
+                            if (Math.random() < 0.3 && S.pvel) { x = S.pos.x + S.pvel.x * lead; z = S.pos.z + S.pvel.z * lead; }      // where you're heading
+                            if (Math.random() < 0.25) { x = mix(ARENA.x0 + 1, ARENA.x1 - 1, Math.random()); z = mix(ARENA.z0 + 1, ARENA.z1 - 2, Math.random()); }
+                            needle(x, z);
+                        }
+                        return t > dur + 0.6;
+                    } };
+                },
+                pulse() {
+                    let t = 0, n = 0;
+                    const waves = S.phase === 2 ? 6 : 4;
+                    return { update(dt) {
+                        t += dt;
+                        if (n < waves && t > n * 0.55) { n++; pulseRing(Math.random() * Math.PI * 2); sfx('slam'); }
+                        return t > waves * 0.55 + 2.6;
+                    } };
+                },
+                verdict() {
+                    let t = 0, n = 0;
+                    const shots = S.phase === 2 ? 4 : 3;
+                    return { update(dt) {
+                        t += dt;
+                        if (n < shots && t > n * 1.9) { n++; verdictBeam(); }
+                        return t > shots * 1.9 + 0.4;
+                    } };
+                },
+                swarm() {
+                    let t = 0, done = false;
+                    return { update(dt) {
+                        t += dt;
+                        if (!done) {
+                            done = true;
+                            const n = S.phase === 2 ? 30 : 24;
+                            for (let i = 0; i < n; i++) {
+                                const a = i / n * Math.PI * 2;
+                                const pos = new THREE.Vector3(S.mos.x + Math.cos(a) * 1.6, MOS.y + Math.sin(i * 1.7) * 0.6, S.mos.z + Math.sin(a) * 1.6);
+                                const vel = new THREE.Vector3(Math.cos(a), 0.1, Math.sin(a)).multiplyScalar(5);
+                                spawnOrb(pos, vel, { kind: i % 3 === 0 ? 'purple' : 'red', owner: 'jack', r: 0.2, maxLife: 7, seek: 2.4, halves: 1, debuff: 'silence', speed: 6.5 });
+                            }
+                            sfx('orb');
+                        }
+                        return t > 4.5;
+                    } };
+                },
+                eclipse() {
+                    let t = 0, done = false;
+                    return { update(dt) {
+                        t += dt;
+                        if (!done) {
+                            done = true;
+                            const n = 22, gapAt = Math.floor(Math.random() * n), cx = S.pos.x, cz = S.pos.z;
+                            for (let i = 0; i < n; i++) {
+                                if (i === gapAt) continue;
+                                const a = i / n * Math.PI * 2, R = 10;
+                                const pos = new THREE.Vector3(cx + Math.cos(a) * R, 1.1, cz + Math.sin(a) * R);
+                                const vel = new THREE.Vector3(-Math.cos(a), 0, -Math.sin(a)).multiplyScalar(R / (S.phase === 2 ? 1.2 : 1.5));
+                                spawnOrb(pos, vel, { kind: i % 4 === 0 ? 'purple' : 'red', owner: 'jack', r: 0.32, maxLife: 3.2, halves: 1, debuff: 'dark', ignoreWalls: true });
+                            }
+                            S.eclipse = 1.5;
+                            sfx('roar');
+                        }
+                        return t > 3.4;
+                    } };
+                }
+            };
+
+            // ---------- flow ----------
+            function startMosIntro(direct = false) {
+                S.stage = 'MOS'; S.mode = 'MOS_INTRO'; S.mosT = 0; S.phase = 1;
+                S.mos = { x: 0, z: -103, y: 9, hp: MOS.hp, flash: 0, stun: 0, wobble: 0, seq: null, last: null, bar: 0 };
+                S.hp = CFG.maxHp * 2; hearts();
+                S.iframes = 0;
+                clearHazards();
+                S.orbs.slice().forEach(() => removeOrb(0));
+                S.jackObj.g.visible = false; S.jackObj.shadow.visible = false;
+                S.marker.visible = false; S.tele.visible = false;
+                S.mosObj.g.visible = true; S.mosObj.shadow.visible = true;
+                if (direct) { S.pos.set(0, 0, -92); S.yaw = 0; S.tp = 1; S.mosT = 1.5; }
+                if (S.music) { S.music.stop(1.5); S.music = null; }
+                const bar = document.getElementById('bossBar');
+                bar.classList.remove('leaving', 'shown', 'jackster'); bar.classList.add('top', 'mos');
+                bar.style.display = 'none';
+                document.getElementById('bossName').innerText = 'Mosertonin';
+                document.getElementById('tHint').textContent = '';
+            }
+            function updateMos(dt, jdt, moving) {
+                const M = S.mos, O = S.mosObj;
+                if (!M) return;
+                M.flash = Math.max(0, M.flash - dt);
+                // weather turns strange: the rain thins, the sky goes violet
+                S.mosSky = Math.min(1, (S.mosSky || 0) + dt * 0.25);
+                if (S.mode === 'MOS_INTRO') {
+                    S.mosT += dt;
+                    const k = Math.min(1, Math.max(0, (S.mosT - 1.2) / 2.8));
+                    M.y = 9 * (1 - k * k * (3 - 2 * k));
+                    if (S.mosT > 1.4 && !S.said1) { S.said1 = true; mosSay('So you beat Jack yet.'); sfx('roar'); }
+                    if (S.mosT > 4.2 && !S.said2) {
+                        S.said2 = true; mosSay("Mosertonin will take it from here yet.");
+                        const bar = document.getElementById('bossBar');
+                        bar.style.display = 'block'; void bar.offsetWidth; bar.classList.add('shown');
+                        S.music = createWarTheme(AudioSys.ctx, AudioSys.ctx.destination); S.music.start(); S.music.setPhase2();
+                    }
+                    const fill = Math.max(0, Math.min(1, (S.mosT - 4.2) / 1.5));
+                    document.getElementById('bossFill').style.width = `${fill * 100}%`;
+                    document.getElementById('bossTrail').style.width = `${fill * 100}%`;
+                    // look at him while he arrives
+                    S.mosLook = 1;
+                    if (S.mosT > 6.2) { S.mode = 'FIGHT'; M.rest = 0.6; S.mosLook = 0; S.yaw = Math.atan2(S.pos.x - M.x, S.pos.z - M.z); }
+                } else if (S.mode === 'FIGHT') {
+                    if (M.stun > 0) M.stun -= jdt;
+                    else if (jdt > 0) {
+                        // drift slowly around the far side of the crater
+                        M.x += (Math.sin(S.time * 0.4) * 6 - M.x) * Math.min(1, jdt * 0.5);
+                        M.z += ((-104 + Math.cos(S.time * 0.3) * 3) - M.z) * Math.min(1, jdt * 0.5);
+                        M.y = Math.sin(S.time * 1.3) * 0.25;
+                        // say the opening line -> attack -> say the closing line -> rest
+                        if (!M.seq) {
+                            M.rest -= jdt;
+                            if (M.rest <= 0) {
+                                const pool = Object.keys(MOS_ATT).filter(n => n !== M.last);
+                                const name = pick(pool); M.last = name;
+                                M.seq = { step: 'open', t: 0, name };
+                                mosSay(pick(MOS_START));
+                            }
+                        } else {
+                            const q = M.seq; q.t += jdt;
+                            if (q.step === 'open') {
+                                M.charge = Math.min(1, q.t / 1.1);
+                                if (q.t > 1.15) { q.step = 'attack'; q.t = 0; q.att = MOS_ATT[q.name](); M.charge = 0; }
+                            } else if (q.step === 'attack') {
+                                if (q.att.update(jdt)) { q.step = 'close'; q.t = 0; mosSay(pick(MOS_END)); }
+                            } else if (q.step === 'close') {
+                                if (q.t > 1.3) { M.seq = null; M.rest = S.phase === 2 ? 0.4 : 0.8; }
+                            }
+                        }
+                    }
+                    const f = M.hp / MOS.hp;
+                    M.bar = M.bar + (f - M.bar) * Math.min(1, dt * 2.5);
+                    document.getElementById('bossFill').style.width = `${f * 100}%`;
+                    document.getElementById('bossTrail').style.width = `${M.bar * 100}%`;
+                } else if (S.mode === 'WIN') {
+                    S.winT += dt;
+                    M.y = Math.sin(S.winT * 30) * 0.05 * Math.max(0, 1 - S.winT / 2) - Math.max(0, S.winT - 2) * 0.6;
+                    O.mask.material.opacity = Math.max(0, 1 - Math.max(0, S.winT - 1.8) / 1.2);
+                    O.cloak.material.opacity = O.mask.material.opacity; O.cloak.material.transparent = true;
+                    O.glow.material.opacity = Math.max(0, 1 - S.winT / 2);
+                    O.caps.forEach((c, i) => { c.position.addScaledVector(new THREE.Vector3(Math.cos(i), 0.5, Math.sin(i)), dt * 6); });
+                    if (Math.random() < dt * 25 * Math.max(0, 1 - S.winT / 3)) burst(bossHitPos().add(new THREE.Vector3((Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2, 0)), '192,132,252', 3, 3);
+                    if (S.winT > 1.8 && !S.mosCrack) { S.mosCrack = true; S.lightning = 1; thunder(0); burst(bossHitPos(), '245,243,255', 50, 8); playGlassShatterSound(); }
+                    if (S.winT > 5 && !S.ended) { S.ended = true; endScreen(); }
+                }
+                if (S.eclipse > 0) S.eclipse -= dt;
+                updateHazards(jdt);
+
+                // visuals
+                O.g.position.set(M.x + (Math.random() - 0.5) * (M.wobble || 0), MOS.y + M.y, M.z);
+                O.shadow.position.set(M.x, 0.04, M.z);
+                O.shadow.scale.setScalar(1 / (1 + Math.max(0, M.y) * 0.2));
+                O.halo.rotation.x = Math.PI / 2 + Math.sin(S.time * 0.7) * 0.25; O.halo.rotation.z = S.time * 0.8;
+                O.caps.forEach((c, i) => {
+                    if (S.mode === 'WIN') return;
+                    const a = S.time * (1.2 + (M.charge || 0) * 4) + i * Math.PI / 4, r = 1.5 - (M.charge || 0) * 0.5;
+                    c.position.set(Math.cos(a) * r, 0.6 + Math.sin(a * 2) * 0.35, Math.sin(a) * r);
+                    c.rotation.set(a, a * 0.5, 0);
+                });
+                O.mask.material.color.setRGB(M.flash > 0 ? 2 : 1, M.flash > 0 ? 2 : 1, M.flash > 0 ? 2.4 : 1);
+                if (S.mode !== 'WIN') {
+                    O.glow.material.opacity = 0.5 + (M.charge || 0) * 0.5 + Math.sin(S.time * 2) * 0.1;
+                    O.light.intensity = 6 + (M.charge || 0) * 10;
+                }
+                const vio = S.mosSky;
+                S.skyMat.uniforms.tint.value = vio;
+                S.scene.fog.color.setRGB(0.15 + vio * 0.03, 0.18 - vio * 0.04, 0.2 + vio * 0.05);
+            }
+            function damageMos(d, kind) {
+                const M = S.mos;
+                if (!M || M.hp <= 0 || S.mode !== 'FIGHT') return;
+                if (S.deb.weak > 0) d *= 0.5;
+                M.hp = Math.max(0, M.hp - d);
+                M.flash = 0.15;
+                sfx('hit');
+                burst(bossHitPos(), kind === 'star' ? '253,224,71' : kind === 'blade' ? '165,243,252' : '216,180,254', 18, 6);
+                if (M.hp <= 0) {
+                    S.mode = 'WIN'; S.winT = 0; M.seq = null;
+                    S.orbs.slice().forEach(() => removeOrb(0));
+                    clearHazards();
+                    setTimeStop(false);
+                    for (const k in S.deb) S.deb[k] = 0;
+                    document.getElementById('bossBar').classList.add('leaving');
+                    if (S.music) S.music.stop(3, true);
+                    mosSay("I was too late yet...");
+                } else if (M.hp <= MOS.hp / 2 && S.phase === 1) {
+                    S.phase = 2; sfx('roar');
+                    setTimeout(() => { if (S && S.mode === 'FIGHT' && !S.mos.seq) mosSay('Now it gets serious yet.'); }, 400);
+                }
             }
 
             function update(dt) {
                 const T = performance.now() / 1000;
                 S.time += dt;
-                const J = S.jack;
+                const J = S.stage === 'MOS' ? S.mos : S.jack;
+                const oldX = S.pos.x, oldZ = S.pos.z;
+                updateDebuffs(dt);
                 // --- timers ---
                 S.starCd = Math.max(0, S.starCd - dt); S.parryCd = Math.max(0, S.parryCd - dt); S.bladeCd = Math.max(0, S.bladeCd - dt);
                 S.iframes = Math.max(0, S.iframes - dt); S.parryActive = Math.max(0, S.parryActive - dt);
@@ -10836,8 +11305,10 @@
                     let sp = (k.ShiftLeft || k.ShiftRight) ? CFG.sprint : CFG.walk;
                     if (player.hasSpeedCore) sp *= CFG.coreSpeed;
                     if (S.timeStopped) sp *= TIMESTOP.flowSpeedMult * 1.25;
+                    if (S.deb.slow > 0) sp *= 0.55;
                     const sin = Math.sin(S.yaw), cos = Math.cos(S.yaw);
-                    const dx = (mx * cos + mz * sin) * sp * dt, dz = (-mx * sin + mz * cos) * sp * dt;
+                    let dx = (mx * cos + mz * sin) * sp * dt, dz = (-mx * sin + mz * cos) * sp * dt;
+                    if (S.deb.dizzy > 0) { dx += Math.sin(S.time * 1.7) * 1.4 * dt; dz += Math.cos(S.time * 1.3) * 1.4 * dt; }     // you stagger
                     // once you're inside the arena you're locked in; from outside you can always walk in
                     const arenaLock = S.mode === 'FIGHT' && inArena(S.pos.x, S.pos.z);
                     const ok = (x, z) => walkable(x, z) && (!arenaLock || inArena(x, z));
@@ -10847,6 +11318,7 @@
                     S.walkT += dt * sp * 1.9;
                     if (Math.floor(S.walkT / Math.PI) !== S.lastStep) { S.lastStep = Math.floor(S.walkT / Math.PI); sfx('step'); }
                 }
+                S.pvel = { x: (S.pos.x - oldX) / Math.max(dt, 1e-4), z: (S.pos.z - oldZ) / Math.max(dt, 1e-4) };
                 // reaching Jack
                 if (S.mode === 'WALK' && (Math.hypot(S.pos.x - J.x, S.pos.z - J.z) < 20 || S.pos.z < ARENA.z1 - 2)) startIntro();
 
@@ -10912,7 +11384,8 @@
                     if (!player.hasStarCannon && !player.hasNOBlade && !player.hasSpeedCore && S.fireHeld) fireStar();
                 }
 
-                // --- Jack ---
+                // --- Jack (or Mosertonin) ---
+                if (S.stage !== 'MOS') {
                 J.flash = Math.max(0, J.flash - dt);
                 if (S.mode === 'INTRO') {
                     S.introT += dt;
@@ -10953,8 +11426,9 @@
                     S.jackObj.glow.material.opacity = Math.max(0, 1 - S.winT / 2);
                     if (Math.random() < dt * 30 * Math.max(0, 1 - S.winT / 3)) burst(new THREE.Vector3(J.x + (Math.random() - 0.5), 1 + Math.random() * 1.5, J.z), '255,80,80', 2, 2);
                     if (S.winT > 1.2 && S.winT - dt <= 1.2) { S.lightning = 1; thunder(0); }
-                    if (S.winT > 4.5 && !S.ended) { S.ended = true; endScreen(); }
+                    if (S.winT > 4.5 && !S.mosStarted) { S.mosStarted = true; startMosIntro(); }      // ...and then HE arrives
                 }
+                } else updateMos(dt, jdt, moving);
 
                 // --- orbs ---
                 const pp = new THREE.Vector3(S.pos.x, 1.1, S.pos.z);
@@ -10964,11 +11438,15 @@
                     const odt = o.owner === 'jack' ? jdt : dt;
                     o.life += odt;
                     if (o.homing && o.owner === 'player') {
-                        const want = jackPos().sub(o.pos).normalize().multiplyScalar(o.vel.length());
+                        const want = bossHitPos().sub(o.pos).normalize().multiplyScalar(o.vel.length());
                         o.vel.lerp(want, Math.min(1, dt * 6));
                     }
+                    if (o.seek && o.owner === 'jack' && odt > 0) {
+                        const want = new THREE.Vector3(S.pos.x, 1.1, S.pos.z).sub(o.pos).normalize().multiplyScalar(o.speed || 6);
+                        o.vel.lerp(want, Math.min(1, odt * o.seek));
+                    }
                     o.pos.addScaledVector(o.vel, odt);
-                    let remove = o.life > o.maxLife || !walkable(o.pos.x, o.pos.z, 0) || o.pos.y < 0;
+                    let remove = o.life > o.maxLife || (!o.ignoreWalls && !walkable(o.pos.x, o.pos.z, 0)) || o.pos.y < 0;
                     if (!remove && o.owner === 'jack') {
                         if (S.parryActive > 0 && o.pos.distanceTo(pp) < CFG.parryReach) {
                             o.owner = 'player'; o.kind = 'reflect'; o.homing = true; o.dmg = CFG.reflectDmg; o.life = 0;
@@ -10977,9 +11455,9 @@
                             burst(o.pos.clone(), '255,120,120', 10, 4); sfx('parry');
                             continue;
                         }
-                        if (o.pos.distanceTo(pp) < o.r + 0.45) { hurtPlayer(); remove = true; }
+                        if (o.pos.distanceTo(pp) < o.r + 0.45) { hurtPlayer(o.halves || 2, o.debuff); remove = true; }
                     } else if (!remove && o.owner === 'player') {
-                        if (S.mode === 'FIGHT' && o.pos.distanceTo(jackPos().setY(1.4 + J.y)) < o.r + 1.0) { damageJack(o.dmg, o.kind); remove = true; }
+                        if (S.mode === 'FIGHT' && o.pos.distanceTo(bossHitPos()) < o.r + (S.stage === 'MOS' ? MOS.hitR : 1.0)) { damageJack(o.dmg, o.kind); remove = true; }
                     }
                     if (remove && S.orbs[i] === o) { if (o.owner === 'player') burst(o.pos.clone(), o.kind === 'star' ? '253,224,71' : '255,120,120', 6, 3); removeOrb(i); }
                 }
@@ -11004,7 +11482,7 @@
                 if (S.nextShell <= 0) { S.nextShell = 4 + Math.random() * 7; S.glow = 1; S.skyMat.uniforms.glowDir.value = (Math.random() - 0.5) * 2.4; shell(); }
                 S.glow = Math.max(0, S.glow - dt * 0.7);
                 const fl = S.lightning > 0.5 ? S.lightning : S.lightning * 0.3;
-                S.hemi.intensity = 0.85 + fl * 2.6;
+                S.hemi.intensity = (0.85 + fl * 2.6) * (S.eclipse > 0 ? 0.4 : 1);
                 S.moon.intensity = 0.8 + fl * 2.0;
                 S.skyMat.uniforms.flash.value = fl;
                 S.skyMat.uniforms.glow.value = S.glow * 0.55;
@@ -11060,6 +11538,12 @@
                         S.counterCam = Math.max(0, S.counterCam - dt * 2.5);
                         if (!S.prevCam) S.prevCam = cam.position.clone();
                     }
+                    if (S.mode === 'MOS_INTRO' && S.mos) {
+                        const look = new THREE.Vector3(S.mos.x, MOS.y + S.mos.y + 0.5, S.mos.z);
+                        const m = new THREE.Matrix4().lookAt(cam.position, look, new THREE.Vector3(0, 1, 0));
+                        cam.quaternion.slerp(new THREE.Quaternion().setFromRotationMatrix(m), Math.min(1, S.mosT * 0.8));
+                    }
+                    if (S.deb.dizzy > 0) cam.rotateZ(Math.sin(S.time * 2.1) * 0.12 * Math.min(1, S.deb.dizzy));
                     // during the intro, look at Jack
                     if (S.mode === 'INTRO') {
                         const look = new THREE.Vector3(J.x, 1.4, J.z);
@@ -11087,13 +11571,15 @@
 
                 // --- Jack visuals ---
                 const jo = S.jackObj;
+                { const J = S.jack;
                 jo.g.position.set(J.x + (Math.random() - 0.5) * (J.wobble || 0), J.y, J.z);
                 jo.shadow.position.set(J.x, 0.03, J.z);
                 jo.shadow.scale.setScalar(1 / (1 + J.y * 0.25));
                 jo.spr.material.color.setRGB(1, J.flash > 0 ? 1 : 0.95, J.flash > 0 ? 1 : 0.95);
                 if (J.flash > 0) jo.spr.material.color.setRGB(1.8, 1.8, 2.2);
                 jo.glow.material.opacity = (S.mode === 'WIN' ? jo.glow.material.opacity : 0.55 + Math.sin(S.time * 3) * 0.15);
-                jo.light.intensity = (S.mode === 'WIN' ? Math.max(0, 1 - S.winT / 2) : 1) * (S.phase === 2 ? 6 : 4);
+                jo.light.intensity = S.stage === 'MOS' ? 0 : (S.mode === 'WIN' ? Math.max(0, 1 - S.winT / 2) : 1) * (S.phase === 2 ? 6 : 4);
+                }
 
                 // slash flash
                 if (S.slashFx > 0) {
@@ -11109,6 +11595,7 @@
                 const sp2 = S.splash;
                 const P = S.rain.geometry.attributes.position.array, B = S.rainBase;
                 const wind = 1.2, fall = S.timeStopped ? 0 : 15;
+                S.rain.material.opacity = 0.32 * (1 - (S.mosSky || 0) * 0.65);
                 for (let i = 0; i < B.length / 3; i++) {
                     let y = B[i * 3 + 1] - fall * dt;
                     if (y < 0) { y += 16; if (Math.random() < 0.06 && !S.timeStopped) addSplash(); }
@@ -11156,6 +11643,8 @@
                 setTimeout(() => {
                     destroy();
                     gameState = 'VICTORY';
+                    document.getElementById('finalTitle').innerText = 'MOSERTONIN HAS BEEN DEFEATED';
+                    document.getElementById('finalSub').innerText = "He was too late yet. The rain stops, and somewhere far away, the party is still going.";
                     const v = document.getElementById('finalScreen');
                     v.classList.remove('hidden');
                     if (typeof DefeatTheme !== 'undefined') DefeatTheme.start(true, player.hasNOBlade ? 'blade' : player.hasStarCannon ? 'cannon' : null);
@@ -11193,7 +11682,7 @@
                 S = {
                     renderer, scene, camera, canvas, rects: buildRects(),
                     pos: new THREE.Vector3(0, 0, 3), yaw: 0, pitch: 0.05, walkT: 0, lastStep: 0,
-                    mode: 'WALK', time: 0, hp: CFG.maxHp, iframes: 0, phase: 1,
+                    mode: 'WALK', stage: 'JACK', time: 0, hp: CFG.maxHp * 2, iframes: 0, phase: 1, hazards: [], deb: { slow: 0, dizzy: 0, weak: 0, silence: 0, dark: 0 },
                     starCd: 0, parryCd: 0, bladeCd: 0, meleeCd: 0, parryActive: 0, stopT: 0,
                     orbs: [], fx: [], rings: [], ghosts: [], cuts: [], lightning: 0, nextBolt: 4, nextShell: 2, glow: 0, shake: 0,
                     keys: {}, jack: { x: JACK_HOME.x, z: JACK_HOME.z, y: 0, hp: CFG.jackHp, flash: 0, rest: 1, stun: 0, wobble: 0 }
@@ -11207,6 +11696,7 @@
                 build();
                 S.pm = buildPlayerModel();
                 S.jackObj = buildJack();
+                S.mosObj = buildMos();
                 S.tele = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 12), new THREE.MeshBasicMaterial({ color: 0xff3030, transparent: true, opacity: 0.35, depthWrite: false }));
                 S.tele.visible = false; scene.add(S.tele);
                 S.marker = new THREE.Mesh(new THREE.RingGeometry(2.6, 3.2, 40), new THREE.MeshBasicMaterial({ color: 0xff4020, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false }));
@@ -11220,7 +11710,8 @@
                 hearts();
                 bindInput();
                 startAmbience();
-                if (atJack) { S.pos.set(0, 0, -84); S.yaw = 0; }
+                if (atJack === 'mos') startMosIntro(true);
+                else if (atJack) { S.pos.set(0, 0, -84); S.yaw = 0; }
                 // first frame, then fade in from black
                 update(0.016); renderer.render(scene, camera);
                 S.raf = requestAnimationFrame(loop);
@@ -11244,7 +11735,7 @@
                 if (S.fxR) { S.fxScene.traverse(o => { if (o.material && o.material.dispose) o.material.dispose(); }); S.fxR.dispose(); try { S.fxR.forceContextLoss(); } catch (e) {} S.fxCanvas.remove(); }
                 if (S.hud) S.hud.remove();
                 const bar = document.getElementById('bossBar');
-                bar.classList.remove('top', 'shown', 'leaving'); bar.style.display = 'none';
+                bar.classList.remove('top', 'shown', 'leaving', 'mos'); bar.style.display = 'none';
                 if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
                 S = null;
             }
@@ -11255,10 +11746,10 @@
                 cs.classList.remove('hidden'); cs.style.opacity = '1';
                 document.getElementById('cutsceneMystic').style.opacity = '0';
                 document.getElementById('cutsceneText').textContent = '';
-                await start(true);
+                await start(deathScreen && deathScreen.stage === 'MOS' ? 'mos' : true);
             }
 
-            return { preload, start, retry, destroy, get state() { return S; }, CFG, _attacks: () => ATT, _damage: (d, k) => damageJack(d, k), _update: dt => update(dt), _render: () => { S.renderer.render(S.scene, S.camera); renderFx(); } };
+            return { preload, start, retry, destroy, get state() { return S; }, CFG, _attacks: () => ATT, _mos: () => MOS_ATT, _damage: (d, k) => damageJack(d, k), _update: dt => update(dt), _render: () => { S.renderer.render(S.scene, S.camera); renderFx(); } };
         })();
 
         // Player death in the trench: the same jumpscare, then the game-over screen
@@ -11270,7 +11761,7 @@
             if ('speechSynthesis' in window) {
                 try {
                     window.speechSynthesis.cancel();
-                    const msg = new SpeechSynthesisUtterance('JACK!'); msg.rate = 1.5; msg.pitch = 0.5;
+                    const msg = new SpeechSynthesisUtterance(ds.stage === 'MOS' ? "You're too late yet!" : 'JACK!'); msg.rate = ds.stage === 'MOS' ? 1.1 : 1.5; msg.pitch = ds.stage === 'MOS' ? 0.1 : 0.5;
                     window.speechSynthesis.speak(msg);
                 } catch (e) {}
             }
@@ -11292,12 +11783,12 @@
                     document.getElementById('tryAgainBtn').innerText = 'Start Over';
                     document.getElementById('gameOverScreen').classList.remove('hidden');
                     document.body.style.cursor = 'crosshair';
-                    MysticJack.deathTip('trench');
+                    MysticJack.deathTip(ds.tip || 'trench');
                 }
             }, 40);
         }
 
-        function devStartTrench() {
+        function devStartTrench(where = false) {
             closeDevMenu();
             if (!player.hasSpeedCore && !player.hasStarCannon && !player.hasNOBlade) player.hasStarCannon = true;
             AudioSys.stopBGM(); AudioSys.stopChase();
@@ -11307,7 +11798,7 @@
             document.getElementById('cutsceneText').textContent = '';
             document.getElementById('hud').style.display = 'none';
             gameState = 'CUTSCENE';
-            Trench.start(false).catch(() => {});
+            Trench.start(where).catch(() => {});
         }
 
 
@@ -11421,6 +11912,13 @@
                     "Every falling wall of light has gaps. One of them is always close to you.",
                     "When the light dies, he appears at the edges. Watch the edges, and keep moving.",
                     "Between his attacks he rests. That is when you strike."
+                ],
+                mosertonin: [
+                    "You cannot dodge him. Each of his hits is only half a heart. Outlast him.",
+                    "He always speaks before he strikes. Use that moment.",
+                    "Find the gap in his rings. There is always one.",
+                    "His swarm can be parried, and the purple ones countered.",
+                    "When time stops, so does he. So do his needles."
                 ],
                 trench: [
                     "Jack telegraphs his charge with a red line. Step aside, and he hits the trench wall.",
