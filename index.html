@@ -61,6 +61,14 @@
         #trenchHud .t-hearts .on { color: #ef4444; text-shadow: 0 0 8px #ef4444; }
         #trenchHud .t-ability { position: absolute; right: 22px; bottom: 24px; color: #e5e7eb; font-weight: 700; font-size: 14px; text-shadow: 0 1px 3px #000; }
         #trenchHud .t-hint { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); color: rgba(229,231,235,0.7); font-size: 13px; text-shadow: 0 1px 3px #000; }
+        #trenchHud .t-hex { position: absolute; inset: 0; box-shadow: inset 0 0 140px rgba(20,184,166,0.85); opacity: 0; }
+        #trenchHud .t-place { position: absolute; left: 50%; top: 30%; transform: translateX(-50%); font: 800 34px 'Inter', sans-serif; letter-spacing: 0.5em; color: #e2e8f0; text-shadow: 0 0 20px rgba(148,163,184,0.8); opacity: 0; white-space: nowrap; }
+        #trenchHud .t-place.show { animation: tPlace 4.5s ease forwards; }
+        @keyframes tPlace { 0% { opacity: 0; letter-spacing: 0.8em; } 25% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; letter-spacing: 0.4em; } }
+        #trenchHud .t-legend { position: absolute; left: 50%; top: 150px; transform: translateX(-50%); font: 700 13px 'Inter', sans-serif; color: #e5e7eb; background: rgba(0,0,0,0.55); padding: 6px 14px; border-radius: 6px; opacity: 0; white-space: nowrap; }
+        #trenchHud .t-legend.show { animation: tLegend 11s ease forwards; }
+        @keyframes tLegend { 0%, 45% { opacity: 0; } 52% { opacity: 1; } 90% { opacity: 1; } 100% { opacity: 0; } }
+        #trenchHud .t-legend .teal { color: #2dd4bf; } #trenchHud .t-legend .red { color: #f87171; }
         #trenchHud .t-hurt { position: absolute; inset: 0; box-shadow: inset 0 0 140px rgba(220,0,0,0.85); opacity: 0; }
         #trenchHud .t-click { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.35); pointer-events: auto; cursor: pointer; }
         #trenchHud .t-click div { text-align: center; color: #f1f5f9; }
@@ -1615,7 +1623,7 @@
         };
         rawJackImg.src = "https://i.postimg.cc/yYGLfpLz/jackrooms.png";
 
-        const GAME_VERSION = 'V25';
+        const GAME_VERSION = 'V26';
         { const vt = document.getElementById('versionTag'); if (vt) vt.textContent = GAME_VERSION; }
         let globalTime = 0;
         let carpetPattern, noisePattern;
@@ -1979,7 +1987,8 @@
                 { label: 'Jacknality', hint: 'Final boss', act: () => devStartBoss() },
                 { label: 'Party Room', hint: 'After Jacknality', act: () => devStartParty() },
                 { label: 'The Trench', hint: 'Jack himself (3D)', act: () => devStartTrench() },
-                { label: 'Mosertonin', hint: 'After Jack (3D)', act: () => devStartTrench('mos') }
+                { label: 'The Graveyard', hint: 'Path to Mosertonin', act: () => devStartTrench({ level: 'graveyard' }) },
+                { label: 'Mosertonin', hint: 'Graveyard boss (3D)', act: () => devStartTrench('mos') }
             ] },
             { title: 'Finishers (watch)', items: [
                 { label: 'Speed Core', act: () => devFinisher('core') },
@@ -9755,10 +9764,11 @@
                 return loading;
             }
 
-            const HW = 1.5;                      // half width of the trench
-            const PATH = [[0, 6], [0, -10], [4, -10], [4, -16], [0, -16], [0, -30], [-4, -30], [-4, -36], [0, -36],
+            let HW = 1.5;                        // half width of the trench (or the graveyard path)
+            let PATH = [[0, 6], [0, -10], [4, -10], [4, -16], [0, -16], [0, -30], [-4, -30], [-4, -36], [0, -36],
                           [0, -50], [4, -50], [4, -56], [0, -56], [0, -70], [-4, -70], [-4, -76], [0, -76], [0, -88]];
-            const ARENA = { x0: -10, x1: 10, z0: -112, z1: -86.5 };
+            let ARENA = { x0: -10, x1: 10, z0: -112, z1: -86.5 };
+            let LV = null;                       // the current level's layout
             const JACK_HOME = { x: 0, z: -104 };
             const RIM = 2.55;                    // top of the trench walls
             const CFG = {
@@ -9893,6 +9903,268 @@
                 return toCanvas(N, d => { for (let i = 0; i < N * N; i++) { const v = Math.pow(H[i], 1.6) * 255; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255; } });
             }
 
+            // =============================================================
+            //  THE GRAVEYARD  (on the way to Mosertonin)
+            // =============================================================
+            // A clear gravel path through an old moonlit graveyard: iron fences,
+            // rows of leaning headstones and crosses, dead trees, low drifting fog,
+            // a mausoleum, and at the end a ring of broken pillars where he waits.
+            const GRAVE = {
+                path: [[0, 6], [0, -18], [7, -18], [7, -40], [-3, -40], [-3, -62], [0, -62], [0, -70]],
+                arena: { x0: -13, x1: 13, z0: -98, z1: -68.5 },
+                hw: 2.0, camMaxY: 3.4, bounds: { X0: -22, X1: 22, Z0: -104, Z1: 12 }
+            };
+            const TRENCH_LV = { path: PATH, arena: ARENA, hw: HW, camMaxY: 2.35, bounds: { X0: -14, X1: 14, Z0: -116, Z1: 10 } };
+
+            function makeGrassTextures() {
+                const N = 512, H = tileNoise(N, 7, 41, 6), P = tileNoise(N, 4, 9, 3);
+                const col = toCanvas(N, d => {
+                    for (let i = 0; i < N * N; i++) {
+                        const h = H[i], p = P[i], blade = ((i * 2654435761) >>> 0) % 100 / 100;
+                        const dead = Math.max(0, Math.min(1, (p - 0.45) * 3));
+                        const k = 0.65 + h * 0.5 + (blade - 0.5) * 0.25;
+                        d[i * 4] = mix(38, 70, dead) * k; d[i * 4 + 1] = mix(52, 60, dead) * k; d[i * 4 + 2] = mix(34, 40, dead) * k; d[i * 4 + 3] = 255;
+                    }
+                });
+                const rough = toCanvas(N, d => { for (let i = 0; i < N * N; i++) { const v = 200 + H[i] * 50; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255; } });
+                return { col, nrm: normalCanvas(H, N, 5), rough };
+            }
+            function makeStoneTextures() {
+                const N = 256, H = tileNoise(N, 6, 77, 4), L = tileNoise(N, 4, 3, 5);
+                const col = toCanvas(N, d => {
+                    for (let i = 0; i < N * N; i++) {
+                        const lichen = Math.max(0, (L[i] - 0.62) * 4);
+                        const g = 95 + H[i] * 70;
+                        d[i * 4] = mix(g, 88, lichen); d[i * 4 + 1] = mix(g * 0.98, 104, lichen); d[i * 4 + 2] = mix(g * 0.95, 70, lichen); d[i * 4 + 3] = 255;
+                    }
+                });
+                const rough = toCanvas(N, d => { for (let i = 0; i < N * N; i++) { const v = 190 + H[i] * 60; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255; } });
+                return { col, nrm: normalCanvas(H, N, 6), rough };
+            }
+            function makeGravelTextures() {
+                const N = 256, H = tileNoise(N, 3, 13, 24), C = tileNoise(N, 5, 17, 4);
+                const col = toCanvas(N, d => {
+                    for (let i = 0; i < N * N; i++) { const k = 0.6 + H[i] * 0.6; d[i * 4] = (92 + C[i] * 30) * k; d[i * 4 + 1] = (84 + C[i] * 26) * k; d[i * 4 + 2] = (72 + C[i] * 20) * k; d[i * 4 + 3] = 255; }
+                });
+                const rough = toCanvas(N, d => { for (let i = 0; i < N * N; i++) { d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = 230; d[i * 4 + 3] = 255; } });
+                return { col, nrm: normalCanvas(H, N, 8), rough };
+            }
+
+            function buildGraveyard() {
+                const scene = S.scene, R = rng(1666), dummy = new THREE.Object3D();
+                const gT = makeGrassTextures(), sT = makeStoneTextures(), pT = makeGravelTextures();
+                const grassSet = texSet(gT.col, gT.nrm, gT.rough, [30, 40]);
+                const grassMat = new THREE.MeshStandardMaterial({ ...grassSet, roughness: 1 });
+                const stoneMat = new THREE.MeshStandardMaterial({ ...texSet(sT.col, sT.nrm, sT.rough, [1, 1]), roughness: 0.95 });
+                const ironMat = new THREE.MeshStandardMaterial({ color: 0x1b1d20, roughness: 0.5, metalness: 0.8 });
+                const barkMat = new THREE.MeshStandardMaterial({ color: 0x221c17, roughness: 1 });
+                const dirtMat = new THREE.MeshStandardMaterial({ color: 0x2e241b, roughness: 1 });
+
+                // --- ground with gentle rolls ---
+                const ground = new THREE.Mesh(new THREE.PlaneGeometry(120, 150, 120, 150), grassMat);
+                const gp = ground.geometry.attributes.position;
+                for (let i = 0; i < gp.count; i++) {
+                    const x = gp.getX(i), y = gp.getY(i);
+                    gp.setZ(i, Math.sin(x * 0.21) * Math.cos(y * 0.17) * 0.18 + Math.sin(x * 0.9 + y * 0.6) * 0.03 - 0.06);
+                }
+                ground.geometry.computeVertexNormals();
+                ground.rotation.x = -Math.PI / 2; ground.position.set(0, 0, -45); ground.receiveShadow = true;
+                scene.add(ground);
+
+                // --- gravel path + arena floor ---
+                for (const r of S.rects) {
+                    const w = r.x1 - r.x0, d = r.z1 - r.z0;
+                    const set = texSet(pT.col, pT.nrm, pT.rough, [w / 2.5, d / 2.5]);
+                    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ ...set, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 }));
+                    m.rotation.x = -Math.PI / 2; m.position.set((r.x0 + r.x1) / 2, 0.03 + (r.arena ? 0.005 : 0), (r.z0 + r.z1) / 2);
+                    m.receiveShadow = true; scene.add(m);
+                }
+
+                // --- wrought-iron fence along every edge of the path and the clearing ---
+                const runs = wallRuns();
+                const postGeo = new THREE.BoxGeometry(0.05, 1.25, 0.05), tipGeo = new THREE.ConeGeometry(0.045, 0.14, 6);
+                const posts = [];
+                for (const run of runs) {
+                    const len = run.b - run.a; if (len < 0.4) continue;
+                    const off = -run.n * 0.15;
+                    for (let s = run.a + 0.1; s <= run.b; s += 0.32) posts.push(run.axis === 'x' ? [s, run.at + off] : [run.at + off, s]);
+                    [0.25, 1.05].forEach(h => {
+                        const rail = new THREE.Mesh(new THREE.BoxGeometry(run.axis === 'x' ? len : 0.04, 0.04, run.axis === 'x' ? 0.04 : len), ironMat);
+                        rail.position.set(run.axis === 'x' ? (run.a + run.b) / 2 : run.at + off, h, run.axis === 'x' ? run.at + off : (run.a + run.b) / 2);
+                        rail.castShadow = true; scene.add(rail);
+                    });
+                }
+                const postMesh = new THREE.InstancedMesh(postGeo, ironMat, posts.length), tipMesh = new THREE.InstancedMesh(tipGeo, ironMat, posts.length);
+                posts.forEach(([x, z], i) => {
+                    const lean = (R() - 0.5) * 0.06;
+                    dummy.position.set(x, 0.62, z); dummy.rotation.set(lean, 0, lean); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); postMesh.setMatrixAt(i, dummy.matrix);
+                    dummy.position.set(x, 1.31, z); dummy.updateMatrix(); tipMesh.setMatrixAt(i, dummy.matrix);
+                });
+                postMesh.castShadow = tipMesh.castShadow = true; scene.add(postMesh, tipMesh);
+
+                // --- graves: headstones, crosses and obelisks in rough rows ---
+                const near = (x, z, m) => S.rects.some(r => x > r.x0 - m && x < r.x1 + m && z > r.z0 - m && z < r.z1 + m);
+                const slabs = [], tops = [], crossV = [], crossH = [], obel = [], obelTop = [], mounds = [];
+                for (let z = 10; z > -104; z -= 2.6) {
+                    for (let x = -21; x <= 21; x += 2.2) {
+                        const gx = x + (R() - 0.5) * 0.8, gz = z + (R() - 0.5) * 0.8;
+                        if (near(gx, gz, 1.4) || R() < 0.12) continue;
+                        const tilt = [(R() - 0.5) * 0.25, (R() - 0.5) * 0.4, (R() - 0.5) * 0.2], kind = R(), sc = 0.8 + R() * 0.45;
+                        if (kind < 0.55) { slabs.push([gx, gz, tilt, sc]); tops.push([gx, gz, tilt, sc]); }
+                        else if (kind < 0.85) { crossV.push([gx, gz, tilt, sc]); crossH.push([gx, gz, tilt, sc]); }
+                        else { obel.push([gx, gz, tilt, sc]); obelTop.push([gx, gz, tilt, sc]); }
+                        if (R() < 0.6) mounds.push([gx, gz + 0.9, tilt, 0.9 + R() * 0.3]);
+                    }
+                }
+                const inst = (geo, mat, list, yOff, extra) => {
+                    const m = new THREE.InstancedMesh(geo, mat, list.length);
+                    list.forEach(([x, z, t, s], i) => {
+                        dummy.position.set(x, 0, z); dummy.rotation.set(t[0], t[1], t[2]); dummy.scale.set(s, s, s);
+                        dummy.updateMatrix();
+                        const off = new THREE.Matrix4().makeTranslation(0, yOff, 0);
+                        if (extra) off.multiply(extra);
+                        m.setMatrixAt(i, dummy.matrix.clone().multiply(off));
+                    });
+                    m.castShadow = true; m.receiveShadow = true; scene.add(m); return m;
+                };
+                inst(new THREE.BoxGeometry(0.62, 0.8, 0.14), stoneMat, slabs, 0.35);
+                inst(new THREE.CylinderGeometry(0.31, 0.31, 0.14, 16, 1, false, 0, Math.PI), stoneMat, tops, 0.75, new THREE.Matrix4().makeRotationX(Math.PI / 2).multiply(new THREE.Matrix4().makeRotationY(Math.PI / 2)));
+                inst(new THREE.BoxGeometry(0.13, 1.15, 0.13), stoneMat, crossV, 0.55);
+                inst(new THREE.BoxGeometry(0.62, 0.13, 0.13), stoneMat, crossH, 0.82);
+                inst(new THREE.BoxGeometry(0.32, 1.5, 0.32), stoneMat, obel, 0.75);
+                inst(new THREE.ConeGeometry(0.24, 0.4, 4), stoneMat, obelTop, 1.7, new THREE.Matrix4().makeRotationY(Math.PI / 4));
+                const moundGeo = new THREE.SphereGeometry(0.5, 12, 8); moundGeo.scale(0.9, 0.22, 1.7);
+                inst(moundGeo, dirtMat, mounds, 0);
+
+                // --- dead trees ---
+                const tree = (x, z, h) => {
+                    const g = new THREE.Group();
+                    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.35, h, 8), barkMat); trunk.position.y = h / 2; g.add(trunk);
+                    for (let k = 0; k < 6; k++) {
+                        const bl = h * (0.25 + R() * 0.3);
+                        const br = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.09, bl, 5), barkMat);
+                        br.position.y = h * (0.4 + k * 0.1); br.rotation.z = (R() - 0.5) * 2.4; br.rotation.y = R() * 6;
+                        br.translateY(bl / 2); g.add(br);
+                    }
+                    g.position.set(x, 0, z); g.rotation.z = (R() - 0.5) * 0.2;
+                    g.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(g);
+                };
+                for (let i = 0; i < 22; i++) { let x, z, tries = 0; do { x = (R() - 0.5) * 50; z = 8 - R() * 112; } while (near(x, z, 2.5) && ++tries < 20); tree(x, z, 4 + R() * 5); }
+
+                // --- a mausoleum behind the clearing ---
+                const mau = new THREE.Group();
+                const base = new THREE.Mesh(new THREE.BoxGeometry(6, 4, 4.5), stoneMat); base.position.y = 2; mau.add(base);
+                const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 3.9, 1.6, 4, 1), stoneMat); roof.position.y = 4.8; roof.rotation.y = Math.PI / 4; roof.scale.set(1.15, 1, 0.85); mau.add(roof);
+                [-2.2, -0.8, 0.8, 2.2].forEach(x => { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.25, 3.8, 12), stoneMat); c.position.set(x, 1.9, 2.5); mau.add(c); });
+                const door = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 2.4), new THREE.MeshBasicMaterial({ color: 0x050407 })); door.position.set(0, 1.2, 2.26); mau.add(door);
+                mau.position.set(0, 0, -103); mau.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); scene.add(mau);
+
+                // --- broken pillars ringing the clearing ---
+                const A = ARENA;
+                for (let i = 0; i < 10; i++) {
+                    const a = i / 10 * Math.PI * 2, rx = (A.x1 - A.x0) / 2 + 1.2, rz = (A.z1 - A.z0) / 2 + 1.2;
+                    const x = (A.x0 + A.x1) / 2 + Math.cos(a) * rx, z = (A.z0 + A.z1) / 2 + Math.sin(a) * rz;
+                    if (Math.abs(x) < 3 && z > -72) continue;            // keep the entrance clear
+                    const h = 1.5 + R() * 2.5;
+                    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.45, h, 14), stoneMat);
+                    p.position.set(x, h / 2, z); p.rotation.z = (R() - 0.5) * 0.12; p.castShadow = true; scene.add(p);
+                }
+
+                // --- lanterns on posts along the path, candles in the clearing ---
+                S.lanterns = [];
+                const lantern = (x, z, h, power) => {
+                    const glass = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.22, 0.16), new THREE.MeshStandardMaterial({ color: 0xffd08a, emissive: 0xffa040, emissiveIntensity: 2.4, transparent: true, opacity: 0.9 }));
+                    glass.position.set(x, h, z); scene.add(glass);
+                    if (h > 1) { const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, h, 6), ironMat); pole.position.set(x, h / 2 - 0.1, z); scene.add(pole); }
+                    const light = new THREE.PointLight(0xffa24a, power, 10, 2); light.position.set(x, h, z); scene.add(light);
+                    S.lanterns.push({ light, glass, base: power, ph: R() * 10 });
+                };
+                [[2.6, -6], [-2.6, -14], [9.6, -26], [4.4, -36], [-5.6, -48], [-0.4, -58], [2.6, -66]].forEach(([x, z]) => lantern(x, z, 1.9, 6));
+                [[-9, -76], [9, -76], [-10, -92], [10, -92]].forEach(([x, z]) => lantern(x, z, 0.35, 4));
+
+                // --- night sky: stars, a big moon, thin clouds ---
+                const skyTex = new THREE.CanvasTexture(makeSkyTexture()); skyTex.wrapS = skyTex.wrapT = THREE.RepeatWrapping;
+                S.skyMat = new THREE.ShaderMaterial({
+                    side: THREE.BackSide, depthWrite: false, fog: false,
+                    uniforms: { clouds: { value: skyTex }, time: { value: 0 }, flash: { value: 0 }, glowDir: { value: 0 }, glow: { value: 0 }, tint: { value: 0 } },
+                    vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+                    fragmentShader: `uniform sampler2D clouds; uniform float time, flash, glowDir, glow, tint; varying vec3 vP;
+                        float hash(vec3 p){ return fract(sin(dot(p, vec3(12.9898,78.233,45.164))) * 43758.5453); }
+                        void main(){
+                            float h = clamp(vP.y, 0.0, 1.0);
+                            vec3 col = mix(vec3(0.10,0.12,0.18), vec3(0.01,0.015,0.04), pow(h, 0.5));
+                            vec3 cell = floor(vP * 420.0);
+                            float st = step(0.9965, hash(cell)) * (0.6 + 0.4 * sin(time * 2.0 + hash(cell + 1.0) * 50.0));
+                            col += vec3(0.85,0.9,1.0) * st * smoothstep(0.05, 0.3, h);
+                            vec3 moonDir = normalize(vec3(-0.35, 0.42, -0.84));
+                            float md = dot(vP, moonDir);
+                            col += vec3(0.95,0.95,0.85) * smoothstep(0.9985, 0.9992, md);
+                            col += vec3(0.35,0.4,0.5) * pow(max(md, 0.0), 60.0) * 0.6;
+                            vec2 uv = vP.xz / (vP.y + 0.3) * 0.3 + vec2(time * 0.003, 0.0);
+                            float c = texture2D(clouds, uv).r;
+                            col = mix(col, vec3(0.12,0.13,0.17) + vec3(0.25) * pow(max(md,0.0), 20.0), smoothstep(0.55, 0.85, c) * 0.6);
+                            col += vec3(0.7,0.75,0.9) * flash * 0.4;
+                            col = mix(col, col * vec3(1.2,0.75,1.6) + vec3(0.04,0.0,0.07) * (1.0 - h), tint);
+                            gl_FragColor = vec4(col, 1.0);
+                        }`
+                });
+                const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), S.skyMat); scene.add(sky); S.sky = sky;
+
+                // --- low ground fog: soft sheets drifting just above the grass ---
+                const fogC = document.createElement('canvas'); fogC.width = fogC.height = 256;
+                { const H = tileNoise(256, 5, 99, 3); const x = fogC.getContext('2d'); const img = x.createImageData(256, 256);
+                  for (let i = 0; i < 256 * 256; i++) { const v = Math.max(0, H[i] - 0.38) * 2.2; img.data[i * 4] = 190; img.data[i * 4 + 1] = 200; img.data[i * 4 + 2] = 215; img.data[i * 4 + 3] = Math.min(255, v * 255); }
+                  x.putImageData(img, 0, 0); }
+                const fogTex = new THREE.CanvasTexture(fogC); fogTex.wrapS = fogTex.wrapT = THREE.RepeatWrapping; fogTex.repeat.set(5, 6);
+                S.fogLayers = [];
+                [0.25, 0.6, 1.0].forEach((y, i) => {
+                    const t = fogTex.clone(); t.needsUpdate = true; t.repeat.set(4 + i, 5 + i);
+                    const m = new THREE.Mesh(new THREE.PlaneGeometry(100, 130), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0.22 - i * 0.05, depthWrite: false, fog: false }));
+                    m.rotation.x = -Math.PI / 2; m.position.set(0, y, -45); scene.add(m);
+                    S.fogLayers.push({ t, sp: 0.004 + i * 0.003 });
+                });
+
+                // --- will-o'-wisps drifting between the graves ---
+                const WN = 40, wpos = new Float32Array(WN * 3);
+                S.wisps = { n: WN, pos: wpos, base: [] };
+                for (let i = 0; i < WN; i++) { let x, z; do { x = (R() - 0.5) * 40; z = 6 - R() * 100; } while (near(x, z, 1)); S.wisps.base.push([x, 0.5 + R() * 1.5, z, R() * 10]); }
+                const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.BufferAttribute(wpos, 3));
+                S.wispPts = new THREE.Points(wg, new THREE.PointsMaterial({ color: 0x9ff3e6, size: 0.12, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }));
+                S.wispPts.frustumCulled = false; scene.add(S.wispPts);
+            }
+            function updateGraveyard(dt) {
+                if (S.fogLayers) for (const f of S.fogLayers) f.t.offset.x += f.sp * dt;
+                if (S.wisps) {
+                    const W = S.wisps;
+                    W.base.forEach(([x, y, z, ph], i) => {
+                        W.pos[i * 3] = x + Math.sin(S.time * 0.4 + ph) * 0.8;
+                        W.pos[i * 3 + 1] = y + Math.sin(S.time * 0.9 + ph * 2) * 0.25;
+                        W.pos[i * 3 + 2] = z + Math.cos(S.time * 0.35 + ph) * 0.8;
+                    });
+                    S.wispPts.geometry.attributes.position.needsUpdate = true;
+                }
+                // a distant bell, an owl
+                S.nextBell = (S.nextBell ?? 6) - dt;
+                if (S.nextBell <= 0) { S.nextBell = 14 + Math.random() * 14; graveSound(Math.random() < 0.6 ? 'bell' : 'owl'); }
+            }
+            function graveSound(kind) {
+                const ac = AudioSys.ctx; if (!ac) return;
+                const t = ac.currentTime;
+                if (kind === 'bell') {
+                    [[196, 1], [392.5, 0.5], [588, 0.3], [741, 0.2], [1046, 0.12]].forEach(([f, a]) => {
+                        const o = ac.createOscillator(); o.frequency.value = f;
+                        const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.05 * a, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 5);
+                        o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 5.1);
+                    });
+                } else {
+                    [[0, 420, 0.35], [0.45, 380, 0.25], [0.8, 400, 0.6]].forEach(([d, f, l]) => {
+                        const o = ac.createOscillator(); o.frequency.setValueAtTime(f, t + d); o.frequency.linearRampToValueAtTime(f * 0.92, t + d + l);
+                        const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t + d); g.gain.linearRampToValueAtTime(0.03, t + d + 0.06); g.gain.exponentialRampToValueAtTime(0.0001, t + d + l);
+                        o.connect(g); g.connect(ac.destination); o.start(t + d); o.stop(t + d + l + 0.05);
+                    });
+                }
+            }
+
             // ---------------------------------------------------------------
             //  layout
             // ---------------------------------------------------------------
@@ -9913,7 +10185,7 @@
 
             // Wall runs from a 0.5 m occupancy grid
             function wallRuns() {
-                const C = 0.5, X0 = -14, X1 = 14, Z0 = -116, Z1 = 10;
+                const C = 0.5, { X0, X1, Z0, Z1 } = LV.bounds;
                 const W = Math.round((X1 - X0) / C), Hh = Math.round((Z1 - Z0) / C);
                 const occ = (c, r) => {
                     if (c < 0 || r < 0 || c >= W || r >= Hh) return false;
@@ -10299,6 +10571,9 @@
                     <div class="t-debuffs" id="tDebuffs"></div>
                     <div class="t-counter" id="tCounter">COUNTER!</div>
                     <div class="t-hurt" id="tHurt"></div>
+                    <div class="t-hex" id="tHex"></div>
+                    <div class="t-place" id="tPlace"></div>
+                    <div class="t-legend" id="tLegend"><span class="teal">● TEAL</span> no damage, debuff only &nbsp;·&nbsp; <span class="red">● RED</span> ½ heart + debuff</div>
                     <div class="t-click" id="tClick"><div><b>Click to look around</b><span>Esc releases the mouse</span></div></div>
                     <div class="t-fade" id="tFade"></div>`;
                 document.body.appendChild(hud);
@@ -10330,7 +10605,9 @@
                 const out = ac.createGain(); out.gain.value = 0.0001; out.connect(ac.destination);
                 out.gain.exponentialRampToValueAtTime(1, ac.currentTime + 3);
                 const mk = (type, f, q, g) => { const s = ac.createBufferSource(); s.buffer = buf; s.loop = true; s.loopStart = Math.random(); const fl = ac.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const gg = ac.createGain(); gg.gain.value = g; s.connect(fl); fl.connect(gg); gg.connect(out); s.start(); return s; };
-                S.amb = { out, srcs: [mk('bandpass', 3500, 0.5, 0.09), mk('lowpass', 500, 0.5, 0.12), mk('highpass', 7000, 0.5, 0.03)] };
+                S.amb = S.level === 'graveyard'
+                    ? { out, srcs: [mk('bandpass', 420, 1.5, 0.08), mk('lowpass', 220, 0.6, 0.07), mk('bandpass', 1300, 6, 0.012)] }
+                    : { out, srcs: [mk('bandpass', 3500, 0.5, 0.09), mk('lowpass', 500, 0.5, 0.12), mk('highpass', 7000, 0.5, 0.03)] };
             }
             function thunder(dist = 1) {
                 const ac = AudioSys.ctx; if (!ac) return;
@@ -10360,6 +10637,7 @@
                 if (kind === 'parry') { tone('square', 1800, 900, 0.12, 0.06); nz(4000, 2, 0.15, 0.25); }
                 if (kind === 'hit') { tone('sine', 180, 60, 0.25, 0.3); nz(1500, 1, 0.1, 0.2); }
                 if (kind === 'hurt') { tone('sawtooth', 220, 80, 0.3, 0.12); nz(800, 1, 0.2, 0.25); }
+                if (kind === 'hex') { tone('sine', 900, 600, 0.35, 0.07); tone('sine', 1350, 900, 0.35, 0.04); }
                 if (kind === 'slash') { nz(6000, 0.8, 0.14, 0.3, 'highpass'); tone('sine', 2600, 2400, 0.3, 0.04); }
                 if (kind === 'slam') { tone('sine', 90, 30, 0.8, 0.6); nz(600, 0.7, 0.5, 0.5, 'lowpass'); }
                 if (kind === 'roar') { tone('sawtooth', 110, 60, 1.4, 0.12); tone('sawtooth', 113, 58, 1.4, 0.1); nz(400, 1, 1.2, 0.25, 'lowpass'); }
@@ -10437,7 +10715,7 @@
                 return (S.glowTex[rgb] = new THREE.CanvasTexture(c));
             }
             function spawnOrb(pos, vel, o) {
-                const color = { red: '255,70,60', purple: '192,132,252', star: '253,224,71', reflect: '255,90,90' }[o.kind];
+                const color = { red: '255,70,60', purple: '192,132,252', star: '253,224,71', reflect: '255,90,90', hex: '45,212,191' }[o.kind];
                 const mesh = new THREE.Mesh(orbGeo(), new THREE.MeshBasicMaterial({ color: new THREE.Color(`rgb(${color})`) }));
                 mesh.scale.setScalar(o.r);
                 const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(color), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
@@ -10472,7 +10750,17 @@
                 else if (J.hp <= CFG.jackHp / 2 && S.phase === 1) { S.phase = 2; sfx('roar'); jackShout(1); if (S.music) S.music.setPhase2(); }
             }
             function hurtPlayer(halves = 2, deb = null) {
-                if (S.iframes > 0 || devGodMode || S.mode !== 'FIGHT') return;
+                if (devGodMode || S.mode !== 'FIGHT') return;
+                if (halves === 0) {
+                    // harmless (teal) attacks: no damage, just the debuff
+                    if (S.hexIframes > 0) return;
+                    S.hexIframes = 0.7;
+                    debuff(deb);
+                    sfx('hex');
+                    const h = document.getElementById('tHex'); h.style.transition = 'none'; h.style.opacity = '1'; void h.offsetWidth; h.style.transition = 'opacity 0.6s'; h.style.opacity = '0';
+                    return;
+                }
+                if (S.iframes > 0) return;
                 S.hp -= halves; S.iframes = halves < 2 ? 1.0 : CFG.iframes;
                 debuff(deb);
                 sfx('hurt'); hearts();
@@ -10519,7 +10807,7 @@
                 if (!player.hasNOBlade || S.bladeCd > 0 || S.counter || S.dead || S.mode === 'WIN' || S.mode === 'INTRO' || S.mode === 'MOS_INTRO' || S.deb.silence > 0) return;
                 let best = -1, bd = 1e9;
                 const pp = new THREE.Vector3(S.pos.x, 1.2, S.pos.z);
-                S.orbs.forEach((o, i) => { if (o.owner === 'jack' && o.kind === 'purple') { const d = o.pos.distanceTo(pp); if (d < CFG.counterReach && d < bd) { bd = d; best = i; } } });
+                S.orbs.forEach((o, i) => { if (o.owner === 'jack' && (o.kind === 'purple' || o.counterable)) { const d = o.pos.distanceTo(pp); if (d < CFG.counterReach && d < bd) { bd = d; best = i; } } });
                 S.bladeCd = CFG.bladeCd;
                 const counter = best >= 0 && S.mode === 'FIGHT';
                 startStopFx(counter);
@@ -10847,7 +11135,7 @@
             // almost impossible to dodge, but each hit only costs HALF a heart -
             // and inflicts a debuff. He announces every attack, and gloats when
             // it's over.
-            const MOS = { hp: 650, hitR: 1.35, y: 2.3 };
+            const MOS = { hp: 450, hitR: 1.45, y: 2.3 };
             const MOS_START = ["Let's get back to it yet.", "Hold still yet.", "Here it comes yet.", "Don't blink yet.",
                                "This one's for you yet.", "Again, yet.", "Stay right there yet.", "Ready or not yet."];
             const MOS_END = ["You're too late yet.", "Too slow yet.", "Not fast enough yet.", "Still standing yet?",
@@ -10995,9 +11283,9 @@
             const mosMat = (hex, op = 0.8, add = true) => new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending });
 
             function needle(x, z) {
-                const mark = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.6, 24), mosMat(0xc084fc, 0.7));
+                const mark = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.6, 24), mosMat(HEX_COL, 0.75));
                 mark.rotation.x = -Math.PI / 2; mark.position.set(x, 0.07, z);
-                const spike = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.07, 1.6, 6), mosMat(0xe9d5ff, 0.95));
+                const spike = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.07, 1.6, 6), mosMat(0x99f6e4, 0.95));
                 spike.position.set(x, 12, z); spike.visible = false;
                 S.scene.add(mark); S.scene.add(spike);
                 const delay = 1.0;      // a full second of warning
@@ -11006,8 +11294,8 @@
                     if (this.t > delay - 0.35) { spike.visible = true; spike.position.y = Math.max(0.8, 12 - (this.t - (delay - 0.35)) * 34); }
                     if (this.t >= delay && !this.hit) {
                         this.hit = true;
-                        burst(new THREE.Vector3(x, 0.2, z), '216,180,254', 5, 3);
-                        if (Math.hypot(S.pos.x - x, S.pos.z - z) < 0.6) hurtPlayer(1, 'slow');
+                        burst(new THREE.Vector3(x, 0.2, z), '45,212,191', 5, 3);
+                        if (Math.hypot(S.pos.x - x, S.pos.z - z) < 0.6) hurtPlayer(0, 'slow');
                     }
                     return this.t > delay + 0.25;
                 } });
@@ -11015,7 +11303,7 @@
             function pulseRing(gapAng) {
                 const gap = 1.4;   // about 80 degrees of safety
                 const geo = new THREE.RingGeometry(0.96, 1.0, 96, 1, gapAng + gap / 2, Math.PI * 2 - gap);
-                const m = new THREE.Mesh(geo, mosMat(0xf472b6, 0.75));
+                const m = new THREE.Mesh(geo, mosMat(HEX_COL, 0.8));
                 m.rotation.x = -Math.PI / 2; m.position.set(S.mos.x, 0.12, S.mos.z);
                 S.scene.add(m);
                 const cx = S.mos.x, cz = S.mos.z;
@@ -11029,14 +11317,14 @@
                         let a = Math.atan2(-(S.pos.z - cz), S.pos.x - cx) - gapAng;
                         a = ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
                         const inGap = a < gap / 2 || a > Math.PI * 2 - gap / 2;
-                        if (!inGap) { this.hit = true; hurtPlayer(1, 'dizzy'); }
+                        if (!inGap) { this.hit = true; hurtPlayer(0, 'dizzy'); }
                     }
                     return this.r > 30;
                 } });
             }
             function verdictBeam() {
-                const track = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1, 6, 1, true), mosMat(0xef4444, 0.9));
-                const blast = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 1, 16, 1, true), mosMat(0xfef3c7, 0.0));
+                const track = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1, 6, 1, true), mosMat(0xef4444, 0.9, false));
+                const blast = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 1, 16, 1, true), mosMat(0xff2a1f, 0.0, false));
                 S.scene.add(track); S.scene.add(blast);
                 const from = () => new THREE.Vector3(S.mos.x, MOS.y + S.mos.y, S.mos.z);
                 let aim = new THREE.Vector3();
@@ -11054,7 +11342,7 @@
                         place(track, a, end);
                         track.material.opacity = 0.4 + 0.5 * Math.abs(Math.sin(this.t * 20));
                     } else if (this.t < trackT + lockT) {
-                        track.material.color.set(0xffffff); track.material.opacity = 0.6 + 0.4 * Math.abs(Math.sin(this.t * 30)); track.scale.x = track.scale.z = 2.5;
+                        track.material.color.set(0xff8a80); track.material.opacity = 0.6 + 0.4 * Math.abs(Math.sin(this.t * 30)); track.scale.x = track.scale.z = 2.5;
                         if (!this.locked) { this.locked = true; sfx('parry'); }
                     } else if (!this.fired) {
                         this.fired = true; track.visible = false;
@@ -11075,7 +11363,25 @@
             }
 
             // ---------- attacks ----------
+            const HEX_COL = 0x2dd4bf;
             const MOS_ATT = {
+                lullaby() {
+                    let t = 0, n = 0;
+                    return { update(dt) {
+                        t += dt;
+                        if (n < 3 && t > n * 0.9) {
+                            n++;
+                            const base = Math.atan2(S.pos.z - S.mos.z, S.pos.x - S.mos.x);
+                            for (let k = -3; k <= 3; k++) {
+                                const a = base + k * 0.3;
+                                spawnOrb(new THREE.Vector3(S.mos.x, MOS.y, S.mos.z), new THREE.Vector3(Math.cos(a), -0.08, Math.sin(a)).multiplyScalar(5),
+                                    { kind: 'hex', owner: 'jack', r: 0.26, maxLife: 6, halves: 0, debuff: 'weak', counterable: k === 0 });
+                            }
+                            sfx('orb');
+                        }
+                        return t > 3.6;
+                    } };
+                },
                 downpour() {
                     let t = 0, acc = 0;
                     const dur = S.phase === 2 ? 3.4 : 3.0, rate = S.phase === 2 ? 0.16 : 0.22;
@@ -11121,7 +11427,7 @@
                                 const a = i / n * Math.PI * 2;
                                 const pos = new THREE.Vector3(S.mos.x + Math.cos(a) * 1.6, MOS.y + Math.sin(i * 1.7) * 0.6, S.mos.z + Math.sin(a) * 1.6);
                                 const vel = new THREE.Vector3(Math.cos(a), 0.1, Math.sin(a)).multiplyScalar(5);
-                                spawnOrb(pos, vel, { kind: i % 3 === 0 ? 'purple' : 'red', owner: 'jack', r: 0.2, maxLife: 5, seek: 0.7, halves: 1, debuff: 'silence', speed: 4.2 });
+                                spawnOrb(pos, vel, { kind: 'red', owner: 'jack', r: 0.2, maxLife: 5, seek: 0.7, halves: 1, debuff: 'silence', speed: 4.2, counterable: i % 3 === 0 });
                             }
                             sfx('orb');
                         }
@@ -11140,7 +11446,7 @@
                                 const a = i / n * Math.PI * 2, R = 10;
                                 const pos = new THREE.Vector3(cx + Math.cos(a) * R, 1.1, cz + Math.sin(a) * R);
                                 const vel = new THREE.Vector3(-Math.cos(a), 0, -Math.sin(a)).multiplyScalar(R / (S.phase === 2 ? 2.3 : 2.8));
-                                spawnOrb(pos, vel, { kind: i % 4 === 0 ? 'purple' : 'red', owner: 'jack', r: 0.28, maxLife: 3.2, halves: 1, debuff: 'dark', ignoreWalls: true });
+                                spawnOrb(pos, vel, { kind: 'hex', owner: 'jack', r: 0.28, maxLife: 3.2, halves: 0, debuff: 'dark', ignoreWalls: true, counterable: i % 4 === 0 });
                             }
                             S.eclipse = 1.5;
                             sfx('roar');
@@ -11151,9 +11457,27 @@
             };
 
             // ---------- flow ----------
+            function toGraveyard() {
+                if (document.exitPointerLock) document.exitPointerLock();
+                const cs = document.getElementById('cutscene');
+                document.getElementById('cutsceneMystic').style.opacity = '0';
+                document.getElementById('cutsceneText').textContent = '';
+                cs.style.transition = 'opacity 1.6s ease'; cs.style.opacity = '0'; cs.classList.remove('hidden');
+                void cs.offsetWidth; cs.style.opacity = '1';
+                setTimeout(() => { destroy(); start({ level: 'graveyard' }).catch(() => {}); }, 1800);
+            }
+            function showLegend() {
+                const el = document.getElementById('tLegend'); if (!el) return;
+                el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+            }
+            function showPlace(name) {
+                const el = document.getElementById('tPlace');
+                if (!el) return;
+                el.textContent = name; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+            }
             function startMosIntro(direct = false) {
                 S.stage = 'MOS'; S.mode = 'MOS_INTRO'; S.mosT = 0; S.phase = 1;
-                S.mos = { x: 0, z: -103, y: 9, hp: MOS.hp, flash: 0, stun: 0, wobble: 0, seq: null, last: null, bar: 0 };
+                S.mos = { x: (ARENA.x0 + ARENA.x1) / 2, z: ARENA.z0 + 7, y: 9, hp: MOS.hp, flash: 0, stun: 0, wobble: 0, seq: null, last: null, bar: 0 };
                 S.hp = CFG.maxHp * 2; hearts();
                 S.iframes = 0;
                 clearHazards();
@@ -11161,7 +11485,8 @@
                 S.jackObj.g.visible = false; S.jackObj.shadow.visible = false;
                 S.marker.visible = false; S.tele.visible = false;
                 S.mosObj.g.visible = true; S.mosObj.shadow.visible = true;
-                if (direct) { S.pos.set(0, 0, -92); S.yaw = 0; S.tp = 1; S.mosT = 1.5; }
+                if (direct) { S.pos.set((ARENA.x0 + ARENA.x1) / 2, 0, ARENA.z1 - 5); S.yaw = 0; S.tp = 1; S.mosT = 1.5; }
+                showLegend();
                 if (S.music) { S.music.stop(1.5); S.music = null; }
                 const bar = document.getElementById('bossBar');
                 bar.classList.remove('leaving', 'shown', 'jackster'); bar.classList.add('top', 'mos');
@@ -11196,8 +11521,8 @@
                     if (M.stun > 0) M.stun -= jdt;
                     else if (jdt > 0) {
                         // drift slowly around the far side of the crater
-                        M.x += (Math.sin(S.time * 0.4) * 6 - M.x) * Math.min(1, jdt * 0.5);
-                        M.z += ((-104 + Math.cos(S.time * 0.3) * 3) - M.z) * Math.min(1, jdt * 0.5);
+                        M.x += ((ARENA.x0 + ARENA.x1) / 2 + Math.sin(S.time * 0.4) * 6 - M.x) * Math.min(1, jdt * 0.5);
+                        M.z += ((ARENA.z0 + 7 + Math.cos(S.time * 0.3) * 3) - M.z) * Math.min(1, jdt * 0.5);
                         M.y = Math.sin(S.time * 1.3) * 0.25;
                         // say the opening line -> attack -> say the closing line -> rest
                         if (!M.seq) {
@@ -11216,7 +11541,7 @@
                             } else if (q.step === 'attack') {
                                 if (q.att.update(jdt)) { q.step = 'close'; q.t = 0; mosSay(pick(MOS_END)); }
                             } else if (q.step === 'close') {
-                                if (q.t > 1.3) { M.seq = null; M.rest = S.phase === 2 ? 0.4 : 0.8; }
+                                if (q.t > 1.3) { M.seq = null; M.rest = S.phase === 2 ? 1.3 : 2.0; }
                             }
                         }
                     }
@@ -11290,7 +11615,7 @@
                 // --- timers ---
                 S.starCd = Math.max(0, S.starCd - dt); S.parryCd = Math.max(0, S.parryCd - dt); S.bladeCd = Math.max(0, S.bladeCd - dt);
                 S.iframes = Math.max(0, S.iframes - dt); S.parryActive = Math.max(0, S.parryActive - dt);
-                S.meleeCd = Math.max(0, S.meleeCd - dt);
+                S.meleeCd = Math.max(0, S.meleeCd - dt); S.hexIframes = Math.max(0, (S.hexIframes || 0) - dt);
                 if (S.stopT > 0) { S.stopT -= dt; if (S.stopT <= 0) setTimeStop(false); }
                 const frozen = S.timeStopped;
                 const jdt = frozen ? 0 : dt;
@@ -11319,7 +11644,8 @@
                 }
                 S.pvel = { x: (S.pos.x - oldX) / Math.max(dt, 1e-4), z: (S.pos.z - oldZ) / Math.max(dt, 1e-4) };
                 // reaching Jack
-                if (S.mode === 'WALK' && (Math.hypot(S.pos.x - J.x, S.pos.z - J.z) < 20 || S.pos.z < ARENA.z1 - 2)) startIntro();
+                if (S.level === 'graveyard') { if (S.mode === 'WALK' && S.pos.z < ARENA.z1 - 2.5) startMosIntro(); }
+                else if (S.mode === 'WALK' && (Math.hypot(S.pos.x - J.x, S.pos.z - J.z) < 20 || S.pos.z < ARENA.z1 - 2)) startIntro();
 
                 // --- counter: freeze, dash THROUGH Jack in a rainbow blur, cut him 4 times ---
                 if (S.counter) {
@@ -11425,7 +11751,7 @@
                     S.jackObj.glow.material.opacity = Math.max(0, 1 - S.winT / 2);
                     if (Math.random() < dt * 30 * Math.max(0, 1 - S.winT / 3)) burst(new THREE.Vector3(J.x + (Math.random() - 0.5), 1 + Math.random() * 1.5, J.z), '255,80,80', 2, 2);
                     if (S.winT > 1.2 && S.winT - dt <= 1.2) { S.lightning = 1; thunder(0); }
-                    if (S.winT > 4.5 && !S.mosStarted) { S.mosStarted = true; startMosIntro(); }      // ...and then HE arrives
+                    if (S.winT > 4.5 && !S.mosStarted) { S.mosStarted = true; toGraveyard(); }      // on to the graveyard
                 }
                 } else updateMos(dt, jdt, moving);
 
@@ -11454,7 +11780,7 @@
                             burst(o.pos.clone(), '255,120,120', 10, 4); sfx('parry');
                             continue;
                         }
-                        if (o.pos.distanceTo(pp) < o.r + 0.45) { hurtPlayer(o.halves || 2, o.debuff); remove = true; }
+                        if (o.pos.distanceTo(pp) < o.r + 0.45) { hurtPlayer(o.halves ?? 2, o.debuff); remove = true; }
                     } else if (!remove && o.owner === 'player') {
                         if (S.mode === 'FIGHT' && o.pos.distanceTo(bossHitPos()) < o.r + (S.stage === 'MOS' ? MOS.hitR : 1.0)) { damageJack(o.dmg, o.kind); remove = true; }
                     }
@@ -11474,6 +11800,7 @@
 
                 // --- weather ---
                 S.lightning = Math.max(0, S.lightning - dt * 3.5);
+                if (S.level === 'graveyard') { S.nextBolt = 99; S.nextShell = 99; updateGraveyard(dt); }
                 S.nextBolt -= dt;
                 if (S.nextBolt <= 0) { S.nextBolt = 7 + Math.random() * 12; S.lightning = 1; S.boltDouble = 0.18; thunder(Math.random()); }
                 if (S.boltDouble > 0) { S.boltDouble -= dt; if (S.boltDouble <= 0) S.lightning = 0.8; }
@@ -11481,12 +11808,12 @@
                 if (S.nextShell <= 0) { S.nextShell = 4 + Math.random() * 7; S.glow = 1; S.skyMat.uniforms.glowDir.value = (Math.random() - 0.5) * 2.4; shell(); }
                 S.glow = Math.max(0, S.glow - dt * 0.7);
                 const fl = S.lightning > 0.5 ? S.lightning : S.lightning * 0.3;
-                S.hemi.intensity = (0.85 + fl * 2.6) * (S.eclipse > 0 ? 0.4 : 1);
-                S.moon.intensity = 0.8 + fl * 2.0;
+                S.hemi.intensity = (S.level === 'graveyard' ? 0.75 : 0.85 + fl * 2.6) * (S.eclipse > 0 ? 0.4 : 1);
+                S.moon.intensity = S.level === 'graveyard' ? 1.1 : 0.8 + fl * 2.0;
                 S.skyMat.uniforms.flash.value = fl;
                 S.skyMat.uniforms.glow.value = S.glow * 0.55;
                 S.skyMat.uniforms.time.value = S.time;
-                S.waterN.offset.set(S.time * 0.03, S.time * 0.05);
+                if (S.waterN) S.waterN.offset.set(S.time * 0.03, S.time * 0.05);
                 for (const L of S.lanterns) L.light.intensity = L.base * (0.85 + Math.sin(T * 9 + L.ph) * 0.05 + Math.sin(T * 23 + L.ph * 2) * 0.05);
 
                 // --- camera ---
@@ -11507,7 +11834,7 @@
                     const right = new THREE.Vector3(Math.cos(S.yaw), 0, -Math.sin(S.yaw));
                     let want = new THREE.Vector3(S.pos.x, 2.0, S.pos.z).add(back.multiplyScalar(3.6 * Math.cos(pitch))).add(right.multiplyScalar(0.95));
                     want.y += -Math.sin(pitch) * 2.0;
-                    want.y = Math.max(0.6, Math.min(2.35, want.y));
+                    want.y = Math.max(0.6, Math.min(LV.camMaxY, want.y));
                     // keep the camera inside the trench walls
                     if (!walkable(want.x, want.z, 0.2)) {
                         for (let s = 1; s >= 0; s -= 0.1) { const t2 = new THREE.Vector3(S.pos.x, want.y, S.pos.z).lerp(want, s); if (walkable(t2.x, t2.z, 0.2)) { want = t2; break; } }
@@ -11590,7 +11917,8 @@
                     S.slash.rotation.z += 0.3;
                 } else S.slash.visible = false;
 
-                // --- rain ---
+                // --- rain (trench only) ---
+                if (S.rain) {
                 const sp2 = S.splash;
                 const P = S.rain.geometry.attributes.position.array, B = S.rainBase;
                 const wind = 1.2, fall = S.timeStopped ? 0 : 15;
@@ -11613,6 +11941,7 @@
                     const i = (S.splashI = ((S.splashI || 0) + 1) % sp2.n);
                     sp2.pos[i * 3] = cam.position.x + (Math.random() - 0.5) * 10; sp2.pos[i * 3 + 1] = 0.06; sp2.pos[i * 3 + 2] = cam.position.z + (Math.random() - 0.5) * 10;
                     sp2.life[i] = 0.15;
+                }
                 }
                 // shadows follow the player
                 S.moon.position.set(S.pos.x - 12, 30, S.pos.z + 8); S.moon.target.position.set(S.pos.x, 0, S.pos.z);
@@ -11653,7 +11982,14 @@
             // ---------------------------------------------------------------
             //  start / retry / destroy
             // ---------------------------------------------------------------
-            async function start(atJack = false) {
+            // start(false) trench from the top · start(true) trench at Jack
+            // start('mos') graveyard at Mosertonin · start({ level: 'graveyard' }) graveyard from the gate
+            async function start(opt = false) {
+                if (opt === 'mos') opt = { level: 'graveyard', at: 'arena' };
+                else if (opt === true) opt = { level: 'trench', at: 'jack' };
+                else if (!opt) opt = { level: 'trench' };
+                LV = opt.level === 'graveyard' ? GRAVE : TRENCH_LV;
+                PATH = LV.path; ARENA = LV.arena; HW = LV.hw;
                 const fade = document.getElementById('cutscene');
                 try { await preload(); }
                 catch (e) {
@@ -11684,15 +12020,27 @@
                     mode: 'WALK', stage: 'JACK', time: 0, hp: CFG.maxHp * 2, iframes: 0, phase: 1, hazards: [], deb: { slow: 0, dizzy: 0, weak: 0, silence: 0, dark: 0 },
                     starCd: 0, parryCd: 0, bladeCd: 0, meleeCd: 0, parryActive: 0, stopT: 0,
                     orbs: [], fx: [], rings: [], ghosts: [], cuts: [], lightning: 0, nextBolt: 4, nextShell: 2, glow: 0, shake: 0,
-                    keys: {}, jack: { x: JACK_HOME.x, z: JACK_HOME.z, y: 0, hp: CFG.jackHp, flash: 0, rest: 1, stun: 0, wobble: 0 }
+                    keys: {}, jack: { x: JACK_HOME.x, z: JACK_HOME.z, y: 0, hp: CFG.jackHp, flash: 0, rest: 1, stun: 0, wobble: 0 },
+                    level: opt.level
                 };
+                if (opt.level === 'graveyard') {
+                    // Jack is gone; Mosertonin waits (unseen) at the end of the path
+                    S.stage = 'MOS'; S.jack.hp = 0;
+                    S.mos = { x: (ARENA.x0 + ARENA.x1) / 2, z: ARENA.z0 + 7, y: 9, hp: MOS.hp, flash: 0, stun: 0, wobble: 0, seq: null, last: null, bar: 0 };
+                    scene.fog = new THREE.FogExp2(0x1a2030, 0.028);
+                    scene.background = new THREE.Color(0x0a0d16);
+                }
                 S.hemi = new THREE.HemisphereLight(0x8494a8, 0x3a2c1e, 0.85); scene.add(S.hemi);
                 S.moon = new THREE.DirectionalLight(0xa9b8cc, 0.55);
                 S.moon.castShadow = true; S.moon.shadow.mapSize.set(2048, 2048);
                 Object.assign(S.moon.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 80 });
                 S.moon.shadow.bias = -0.0006; S.moon.shadow.normalBias = 0.03;
                 scene.add(S.moon); scene.add(S.moon.target);
-                build();
+                if (opt.level === 'graveyard') {
+                    S.hemi.color.set(0x8fa3c8); S.hemi.groundColor.set(0x1f2a1c); S.hemi.intensity = 0.75;
+                    S.moon.color.set(0xc4d4f0); S.moon.intensity = 1.1;
+                    buildGraveyard();
+                } else build();
                 S.pm = buildPlayerModel();
                 S.jackObj = buildJack();
                 S.mosObj = buildMos();
@@ -11709,8 +12057,12 @@
                 hearts();
                 bindInput();
                 startAmbience();
-                if (atJack === 'mos') startMosIntro(true);
-                else if (atJack) { S.pos.set(0, 0, -84); S.yaw = 0; }
+                if (opt.level === 'graveyard') {
+                    S.jackObj.g.visible = false; S.jackObj.shadow.visible = false;
+                    document.getElementById('tHint').textContent = 'Follow the path · WASD / Arrows to move · Mouse to look';
+                    if (opt.at === 'arena') startMosIntro(true);
+                    else { S.pos.set(0, 0, 4); S.yaw = 0; showPlace('THE GRAVEYARD'); }
+                } else if (opt.at === 'jack') { S.pos.set(0, 0, -84); S.yaw = 0; }
                 // first frame, then fade in from black
                 update(0.016); renderer.render(scene, camera);
                 S.raf = requestAnimationFrame(loop);
@@ -11913,7 +12265,8 @@
                     "Between his attacks he rests. That is when you strike."
                 ],
                 mosertonin: [
-                    "Every attack has a way out. Watch the warnings, and his hits only cost half a heart.",
+                    "Teal attacks cannot hurt you. They only curse you. Red ones cost half a heart.",
+                    "Every attack has a way out. Watch the warnings.",
                     "He always speaks before he strikes. Use that moment.",
                     "Find the gap in his rings. There is always one.",
                     "His swarm can be parried, and the purple ones countered.",
