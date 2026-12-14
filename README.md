@@ -11,6 +11,7 @@ Every release is also saved in `versions/` as `jack_in_the_jackrooms_V<number>.h
 
 | Version | Changes |
 |---|---|
+| V27 | Mystic Jack's floor-cleared lines are now lore about the floor you just left, with no spoilers; new-control hints appear when you arrive on a floor |
 | V26 | Mosertonin is now his own fight in a graveyard after the trench; easier, with teal debuff-only attacks and red half-heart attacks |
 | V25 | Mosertonin's attacks are much easier to dodge (they still debuff you) |
 | V24 | Mosertonin, a new boss after Jack: near-undodgeable attacks for half a heart each plus debuffs, with a line before and after every attack |

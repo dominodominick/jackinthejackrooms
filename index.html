@@ -351,6 +351,7 @@
         <div id="areaNameDisplay" class="absolute top-0 mt-2 left-1/2 -translate-x-1/2 text-white font-bold text-sm md:text-base tracking-[0.3em] uppercase drop-shadow-[0_2px_4px_rgba(0,0,0,1)] text-center w-full opacity-0 transition-opacity duration-1000 pointer-events-none">
             LEVEL ONE
         </div>
+        <div id="levelHintDisplay" style="position:absolute; top:30px; left:50%; transform:translateX(-50%); width:100%; text-align:center; color:#fde68a; font-size:12px; letter-spacing:0.15em; text-shadow:0 2px 4px #000; opacity:0; transition:opacity 1s; pointer-events:none;"></div>
         <div class="flex flex-col gap-3 panel">
             <div>
                 <div class="flex justify-between text-[11px] text-gray-300 font-bold tracking-wider mb-1">
@@ -1623,7 +1624,7 @@
         };
         rawJackImg.src = "https://i.postimg.cc/yYGLfpLz/jackrooms.png";
 
-        const GAME_VERSION = 'V26';
+        const GAME_VERSION = 'V27';
         { const vt = document.getElementById('versionTag'); if (vt) vt.textContent = GAME_VERSION; }
         let globalTime = 0;
         let carpetPattern, noisePattern;
@@ -1947,6 +1948,24 @@
                 display.classList.remove('opacity-100');
                 display.classList.add('opacity-0');
             }, 3500);
+        }
+
+        // Controls that are new on a floor appear briefly under its name
+        const LEVEL_HINTS = {
+            8: 'Press E beside a cart to ride it',
+            10: 'Wearing Space Boots? Press Space to leap',
+            12: 'Wearing Copistons? Press Space to dash',
+            15: 'You can carry only one relic'
+        };
+        let levelHintTimeout = null;
+        function showLevelHint(level) {
+            const el = document.getElementById('levelHintDisplay');
+            if (!el) return;
+            const text = LEVEL_HINTS[level];
+            el.innerText = text || '';
+            el.style.opacity = text ? '1' : '0';
+            clearTimeout(levelHintTimeout);
+            if (text) levelHintTimeout = setTimeout(() => { el.style.opacity = '0'; }, 6500);
         }
 
         function getAreaName(level) {
@@ -3174,6 +3193,7 @@
 
             document.getElementById('levelTracker').innerText = `LEVEL ${currentLevel}`;
             showAreaName(getAreaName(currentLevel));
+            showLevelHint(currentLevel);
         }
 
         function initEscapeSequence() {
@@ -8980,7 +9000,7 @@
                     document.getElementById('levelClearMsg').innerText = 'The Jackster bounced his last bounce.';
                     document.getElementById('levelClearScreen').classList.remove('hidden');
                     document.getElementById('playerHearts').style.display = 'none';
-                    MysticJack.levelTip(currentLevel + 1);
+                    MysticJack.levelTip('jackster');
                 }
             }
 
@@ -12292,21 +12312,46 @@
                 noBlade: ["Only the purple lights can be cut. Press Space just before one touches you, and the Blade answers.",
                           "The red lights cannot be cut. Those, you must dodge."]
             },
-            // Shown on the "Floor Cleared" screen, keyed by the floor you are about to enter
-            nextLevel: {
-                2: ["Not every wall in these halls is a wall. Look closely at the edges of the floor."],
-                6: ["Only one Golden Jack waits below... and something waits with it. When it comes, pace your running."],
-                7: ["Above the clouds he will greet you kindly. Do not mistake it for mercy."],
-                8: ["The mines are riddled with pits. Ride the carts with E, and mind your footing."],
-                10: ["On the moon there is no darkness to hide in. But you will learn to leap. Space."],
-                12: ["The Copistons carry you forward in a blink. Space, and you are elsewhere."],
-                15: ["Three gifts rest in the Sanctuary. You may carry only one. Choose with care."]
+            // Shown on the "Floor Cleared" screen: Mystic Jack muses on the lore of the floor
+            // you just escaped. He never says what is waiting on the next one.
+            cleared: {
+                1: ["These first halls were built to hold him. The wallpaper remembers every wanderer who passed... and every one who did not.",
+                    "The hum in those halls never stops. Some say it is the building breathing. I say it is the building listening."],
+                2: ["The ocean floor was a waiting room once. The water came later, when he grew restless and the halls began to weep.",
+                    "Down there, the pressure keeps the dead from rising. It is the only mercy the deep has ever shown."],
+                3: ["The cubes are not stone. Every wall you brushed against was once something that breathed.",
+                    "He built that floor from what he could not finish. Waste nothing, he thinks. Not even you."],
+                4: ["The glacier froze the last ones who tried to outrun him. You walked past them. They watched you go.",
+                    "Ice keeps secrets better than any wall. Somewhere in that cold, a door is still waiting to be opened."],
+                5: ["Nothing was ever built in the Void. It is the place the Jackrooms forgot to finish dreaming.",
+                    "Things that are lost in the Void are not gone. They are only waiting to be remembered by the wrong mind."],
+                6: ["There was only one Golden Jack on that floor because he swallowed the rest. Patience is how he eats.",
+                    "Once, every floor held many Jacks. He has been hungry for a very long time."],
+                7: ["The cloud halls were meant to be a heaven, for those who made it that far. He smiled there because he had already taken it.",
+                    "Kindness above the clouds is only a lure. Still, you did not take the bait. I noticed."],
+                8: ["Wanderers dug those tunnels looking for a way out. The carts still run the routes they hoped would end somewhere.",
+                    "The pits in the mines have no bottom. The ones who fell are still falling, and still calling for the light."],
+                9: ["Everything the Jackrooms throw away flows through the sewers. Even the ones who gave up.",
+                    "The water down there moves against the current. It is trying to go home. So are you."],
+                jackster: ["The Jackster was his laughter, given a body. With it silenced, the halls will be quieter... and colder.",
+                           "Every jester serves a king. The Jackster's laughter only ever echoed someone else's joke."],
+                10: ["The moon is the only floor with no ceiling. He put it there so you would remember what the sky looked like, and miss it.",
+                     "Footprints on the moon never fade. Yours are now beside the oldest ones. You walked further than they did."],
+                11: ["The jungle grew from the seeds wanderers carried in their pockets. It has been growing ever since, wild and hungry.",
+                     "Nothing in the jungle was planted on purpose. It is what hope turns into when it is left alone too long."],
+                12: ["The pistons were pumping before the first wanderer ever arrived. No one knows what they power. I fear that I do.",
+                     "Every machine down there keeps time for something. The rhythm you felt... that was a heartbeat."],
+                13: ["The boilers burn to keep the deeper floors warm for him. As for the fuel... it is better that you do not ask.",
+                     "Heat rises. Fear sinks. That room was built where the two meet."],
+                14: ["The ruins were a city once, of wanderers who stopped wandering. The sand is all that remains of their patience.",
+                     "They carved his face into every wall, hoping to please him. The wind has been erasing it ever since."]
             },
             general: [
                 "The Golden Jacks open the way. Find them all, and the door will answer.",
                 "Your light is strength and danger both. Know when to put it out.",
                 "I have watched many wander these halls. You... are different.",
                 "Every floor sinks deeper. Every floor, he grows more patient."
+                , "I was a wanderer once, too. The Jackrooms kept my light and let the rest of me go."
             ]
         };
 
@@ -12358,9 +12403,10 @@
                 if (cause === 'jackster' && player.hasStarCannon) pool = pool.concat(T.starCannon);
                 this.show('mysticDeath', this.pick(pool));
             },
+            // `level` is the floor the player just CLEARED (or 'jackster')
             levelTip(level) {
-                const special = MYSTIC_TIPS.nextLevel[level];
-                const pool = special ? special : MYSTIC_TIPS.general.concat(MYSTIC_TIPS.death.jack);
+                const lore = MYSTIC_TIPS.cleared[level];
+                const pool = lore ? lore : MYSTIC_TIPS.general;
                 this.show('mysticClear', this.pick(pool));
             }
         };
@@ -12617,7 +12663,7 @@
                 } else if (distToExit < player.radius + 18) {
                     gameState = 'LEVEL_CLEAR';
                     document.getElementById('levelClearScreen').classList.remove('hidden');
-                    MysticJack.levelTip(currentLevel + 1);
+                    MysticJack.levelTip(currentLevel);
                     AudioSys.stopBGM();
                     AudioSys.stopChase();
                 }
